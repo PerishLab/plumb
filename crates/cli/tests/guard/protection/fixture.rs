@@ -80,22 +80,52 @@ impl Fixture {
         self.git(&["add", "."]);
     }
 
+    pub(super) fn infer(&self) {
+        self.put("plumb.toml", "[identity]\nns=\"probe\"\n");
+        super::super::support::executable(
+            &self.tools.path().join("plumb"),
+            "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'plumb fixture'; exit 0; fi\n[ \"$1\" = doctor ]\n",
+        );
+        self.git(&["add", "."]);
+        self.git(&[
+            "-c",
+            "user.name=Plumb Test",
+            "-c",
+            "user.email=plumb@example.invalid",
+            "commit",
+            "-qm",
+            "inferred checks",
+        ]);
+    }
+
     pub(super) fn run(&self) -> Output {
+        self.command().output().unwrap()
+    }
+
+    pub(super) fn head(&self) -> Output {
+        self.command()
+            .env("PLUMB_GUARD_STRENGTH", "full")
+            .env("PLUMB_GUARD_BOUNDARY", "head")
+            .output()
+            .unwrap()
+    }
+
+    fn command(&self) -> Command {
         let path = std::env::var_os("PATH").unwrap();
         let path = std::env::join_paths(
             std::iter::once(self.tools.path().to_path_buf()).chain(std::env::split_paths(&path)),
         )
         .unwrap();
-        super::super::support::plumb()
+        let mut command = super::super::support::plumb();
+        command
             .args(["guard", ".", "--json"])
             .current_dir(self.root.path())
             .env("PLUMB_HOME", self.home.path())
             .env("PATH", path)
             .env("PLUMB_GUARD_CACHE_RESERVE", "0")
             .env_remove("SCCACHE_DIR")
-            .env_remove("RUSTC_WRAPPER")
-            .output()
-            .unwrap()
+            .env_remove("RUSTC_WRAPPER");
+        command
     }
 
     pub(super) fn reviews(&self) {

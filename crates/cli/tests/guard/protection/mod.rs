@@ -1,5 +1,6 @@
 mod admission;
 mod fixture;
+mod order;
 
 use fixture::{Fixture, action, rejected, success};
 

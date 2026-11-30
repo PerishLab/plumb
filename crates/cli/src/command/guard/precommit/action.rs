@@ -171,7 +171,8 @@ impl Attempt<'_> {
 
     fn verify(&self, index: &Index, prepared: &Prepared) -> Result<Option<String>, String> {
         let pending = prepared.checks.iter().filter(|check| !self.reused(check));
-        let pending = pending.collect::<Vec<_>>();
+        let mut pending = pending.collect::<Vec<_>>();
+        pending.sort_by_key(|check| check.proof.name != "guard/ectropy");
         if pending.is_empty() {
             return Ok(None);
         }
