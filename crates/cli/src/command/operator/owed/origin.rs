@@ -1,7 +1,6 @@
 use super::super::wharf::{git, text};
 use super::Seat;
-use super::decision::{Decision, Result, require};
-use super::native::{Native, content};
+use super::decision::{Decision, Native, Result, content, require};
 use crate::shape::release::Spec;
 use plumb::windtun::qualification::Read;
 use serde_json::Value;

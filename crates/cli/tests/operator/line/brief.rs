@@ -1,7 +1,16 @@
 use super::order::Hub;
 use std::path::Path;
 
-const STEP: &str = "install probe v1.0.0, then run probe skill upgrade";
+fn phrase(action: &str) -> String {
+    let command = if cfg!(windows) {
+        format!(
+            r#"powershell -NoProfile -Command "& ([scriptblock]::Create((irm 'https://releases.test/manage.ps1'))) {action}""#
+        )
+    } else {
+        format!("curl -fsSL https://releases.test/manage.sh | sh -s -- {action}")
+    };
+    format!("{command}, then run probe skill upgrade")
+}
 
 fn seat(home: &Path, version: Option<&str>) {
     let skills = home.join(".grok").join("skills");
@@ -56,9 +65,10 @@ fn lagging() {
         said.contains("observed on this machine, not owed:"),
         "{said}"
     );
+    let step = phrase("install");
     assert!(
         said.contains(&format!(
-            "grok seat {} holds the v0.9.0 brief, below v1.0.0: {STEP}",
+            "grok seat {} holds the v0.9.0 brief, below v1.0.0: {step}",
             path.display()
         )),
         "{said}"
@@ -70,7 +80,10 @@ fn missing() {
     let home = tempfile::tempdir().expect("home");
     seat(home.path(), None);
     let said = closed(home.path());
-    assert!(said.contains(&format!("holds no brief: {STEP}")), "{said}");
+    assert!(
+        said.contains(&format!("holds no brief: {}", phrase("install"))),
+        "{said}"
+    );
 }
 
 #[test]
@@ -136,9 +149,30 @@ fn agy() {
     let path = home.path().join(".gemini/config/skills/probe");
     assert!(
         said.contains(&format!(
-            "agy seat {} holds no brief: {STEP}",
-            path.display()
+            "agy seat {} holds no brief: {}",
+            path.display(),
+            phrase("install")
         )),
+        "{said}"
+    );
+}
+
+fn planted(home: &Path) {
+    let path = home.join(".local/share/probe");
+    std::fs::create_dir_all(&path).expect("share");
+    std::fs::write(path.join(".probe-manager"), "").expect("mark");
+}
+
+#[test]
+fn installed() {
+    let home = tempfile::tempdir().expect("home");
+    seat(home.path(), Some("v0.9.0"));
+    planted(home.path());
+    let said = closed(home.path());
+    assert!(said.contains(&phrase("update")), "{said}");
+    assert!(
+        said.contains("https://releases.test/manage.sh")
+            || said.contains("https://releases.test/manage.ps1"),
         "{said}"
     );
 }

@@ -213,8 +213,9 @@ fn observation() {
     assert_eq!(
         observed,
         format!(
-            "observed on this machine, not owed:\n  grok seat {} holds the v1.0.0 brief, below v1.1.0: install demo v1.1.0, then run demo skill upgrade",
-            home.path().join(".grok/skills/demo").display()
+            "observed on this machine, not owed:\n  grok seat {} holds the v1.0.0 brief, below v1.1.0: {}",
+            home.path().join(".grok/skills/demo").display(),
+            phrase(&spec, "install", &stable.marker)
         )
     );
 }
@@ -229,4 +230,67 @@ fn unobserved() {
     brief(home.path(), "v1.0.0");
     assert_eq!(observed(&skilled(false), "v1.1.0", Some(home.path())), None);
     assert!(observed(&skilled(true), "v1.1.0", Some(home.path())).is_some());
+}
+
+fn phrase(spec: &Spec, action: &str, marker: &str) -> String {
+    let product = &spec.product;
+    let base = spec.authority.trim_end_matches('/');
+    if base.is_empty() {
+        return format!("install {product} {marker}, then run {product} skill upgrade");
+    }
+    let command = if cfg!(windows) {
+        format!(
+            r#"powershell -NoProfile -Command "& ([scriptblock]::Create((irm '{base}/manage.ps1'))) {action}""#
+        )
+    } else {
+        format!("curl -fsSL {base}/manage.sh | sh -s -- {action}")
+    };
+    format!("{command}, then run {product} skill upgrade")
+}
+
+fn planted(home: &Path) {
+    let path = home.join(".local/share/demo");
+    std::fs::create_dir_all(&path).expect("share");
+    std::fs::write(path.join(".demo-manager"), "").expect("mark");
+}
+
+fn advice(spec: Spec, home: &Path, owned: bool) -> String {
+    if owned {
+        planted(home);
+    }
+    brief(home, "v1.0.0");
+    observed(&spec, "v1.1.0", Some(home)).expect("seen")
+}
+
+#[test]
+fn manager() {
+    let home = tempfile::tempdir().expect("home");
+    let spec = skilled(true);
+    let seen = advice(spec.clone(), home.path(), true);
+    assert!(seen.contains(&phrase(&spec, "update", "v1.1.0")), "{seen}");
+}
+
+#[test]
+fn fallback() {
+    let home = tempfile::tempdir().expect("home");
+    let mut spec = skilled(true);
+    spec.authority.clear();
+    let seen = advice(spec, home.path(), false);
+    assert!(
+        seen.contains("install demo v1.1.0, then run demo skill upgrade"),
+        "{seen}"
+    );
+}
+
+#[test]
+fn trimmed() {
+    let home = tempfile::tempdir().expect("home");
+    let mut spec = skilled(true);
+    spec.authority.push('/');
+    let seen = advice(spec, home.path(), false);
+    assert!(
+        seen.contains("/manage.sh") || seen.contains("/manage.ps1"),
+        "{seen}"
+    );
+    assert!(!seen.contains("//manage"), "{seen}");
 }
