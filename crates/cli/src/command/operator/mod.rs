@@ -11,6 +11,7 @@ mod worktree;
 use clap::Args;
 
 pub use consign::Consign;
+pub(super) use consign::prove;
 pub(super) use line::{close, open, owed};
 pub(super) use mark::retract;
 pub(super) use owed::settle::{Settle, settle};

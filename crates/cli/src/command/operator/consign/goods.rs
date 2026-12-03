@@ -95,12 +95,12 @@ fn walk(root: &Path, at: &Path, held: &mut Vec<Good>) -> Result<(), String> {
 }
 
 #[cfg(unix)]
-fn executable(held: &std::fs::Metadata) -> bool {
+pub(super) fn executable(held: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt as _;
     held.permissions().mode() & 0o111 != 0
 }
 
 #[cfg(not(unix))]
-fn executable(_: &std::fs::Metadata) -> bool {
+pub(super) fn executable(_: &std::fs::Metadata) -> bool {
     false
 }

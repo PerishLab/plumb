@@ -6,6 +6,7 @@ use plumb::depot::v3::{Generation, Kind, Query};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+mod brief;
 mod configuration;
 mod goods;
 mod yard;
@@ -118,7 +119,7 @@ fn gathered(
         .as_deref()
         .ok_or_else(|| format!("a {} consigns its materials in --dir", options.kind))?;
     match kind {
-        Kind::Skill => brief(dir)?,
+        Kind::Skill => return Ok((vec![brief::read(dir)?.good()], kind)),
         Kind::Changelog => {
             crate::command::changelog::prove(root, dir, marker)?;
         }
@@ -129,56 +130,16 @@ fn gathered(
     Ok((goods::directory(dir)?, kind))
 }
 
-pub(super) fn brief(dir: &Path) -> Result<(), String> {
-    let rule = crate::catalog::member::parse(WAYFINDER)
-        .and_then(|held| crate::catalog::member::member(&held))?;
-    vet(dir, rule.leaf.as_deref().unwrap_or("SKILL.md"), rule.bytes)
+pub(in crate::command) fn prove(root: &Path, dir: &Path) -> Result<String, String> {
+    let spec = Spec::controller(root)?;
+    if !spec.skill {
+        return Err(format!("{} declares no skill on Depot", spec.product));
+    }
+    Ok(brief::read(dir)?.report())
 }
 
-const WAYFINDER: &str = "rule://seat/wayfinder";
-
-fn vet(dir: &Path, leaf: &str, cap: Option<usize>) -> Result<(), String> {
-    let root = std::fs::symlink_metadata(dir)
-        .map_err(|error| format!("cannot inspect {}: {error}", dir.display()))?;
-    if !root.file_type().is_dir() {
-        return Err(format!(
-            "{} is not a plain directory; a skill generation contains exactly one regular {leaf}",
-            dir.display()
-        ));
-    }
-    let entries = std::fs::read_dir(dir)
-        .map_err(|error| format!("cannot read {}: {error}", dir.display()))?
-        .map(|entry| {
-            entry
-                .map(|entry| entry.path())
-                .map_err(|error| format!("cannot read {}: {error}", dir.display()))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let path = dir.join(leaf);
-    let held = std::fs::symlink_metadata(&path)
-        .map_err(|_| format!("{} carries no {leaf}; a skill is a brief", dir.display()))?;
-    if !held.file_type().is_file() {
-        return Err(format!(
-            "{} is not a regular file; a skill generation contains exactly one regular {leaf}",
-            path.display()
-        ));
-    }
-    if entries.len() != 1 || entries[0] != path {
-        return Err(format!(
-            "{} carries entries beside {leaf}; a skill generation contains exactly one regular {leaf}",
-            dir.display()
-        ));
-    }
-    if let Some(bytes) = cap
-        && held.len() > bytes as u64
-    {
-        return Err(format!(
-            "{} carries {} bytes where {WAYFINDER} caps {bytes}; see: plumb cookbook structure.seat-member",
-            path.display(),
-            held.len()
-        ));
-    }
-    Ok(())
+pub(super) fn brief(dir: &Path) -> Result<(), String> {
+    brief::read(dir).map(|_| ())
 }
 
 fn lodged(lodging: &Lodging<'_>, objects: &[Good]) -> Result<String, String> {

@@ -1,4 +1,4 @@
-Read the SKILL.md a release version lodged on Depot.
+Read a lodged SKILL.md or prove a prepared skill directory.
 
 Resolves the repository's plumb.toml release declaration and refuses when the
 repository declares no skill (release.skill = false). Reads the latest Depot
@@ -14,3 +14,9 @@ By default prints the normalized version and generation digest followed by a
 blank line and the SKILL.md body. Pass --raw to write only the exact verified
 SKILL.md bytes to stdout without any header or newline changes, suitable for
 saving a prior generation's brief as the base for the next release.
+
+Run plumb depot skill --prove <DIR> in a repository declaring release.skill
+to check a plain directory containing only one regular, non-empty UTF-8
+SKILL.md against rule://seat/wayfinder. This mode checks local files against
+the resolved rules and prints the byte length and any cap. It exits 0 on
+success or 1 on a failed proof. --prove conflicts with --version and --raw.

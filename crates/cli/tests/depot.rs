@@ -15,6 +15,15 @@ struct Seed<'a> {
     body: &'a [u8],
 }
 
+fn skill(body: &[u8]) -> Seed<'_> {
+    Seed {
+        channel: "stable",
+        version: "v1.2.3",
+        leaf: "SKILL.md",
+        body,
+    }
+}
+
 fn open(requests: usize, version: Option<&str>, skill: bool) -> (Bucket, String, TempDir) {
     let bucket = Bucket::open(requests);
     let authority = format!("{}/workflow", bucket.endpoint());
@@ -100,16 +109,7 @@ fn refused(output: &Output, expected: &str) {
 fn default() {
     let (bucket, authority, root) = open(3, None, true);
     let body = b"# Probe Skill\n\nLodged instructions.\n";
-    let (generation, _) = lodge(
-        &bucket,
-        &authority,
-        Seed {
-            channel: "stable",
-            version: "v1.2.3",
-            leaf: "SKILL.md",
-            body,
-        },
-    );
+    let (generation, _) = lodge(&bucket, &authority, skill(body));
     let output = invoke(root.path(), &["--version", "1.2.3"]);
     bucket.finish();
     assert!(output.status.success());
@@ -122,16 +122,7 @@ fn default() {
 #[test]
 fn ending() {
     let (bucket, authority, root) = open(3, None, true);
-    let (generation, _) = lodge(
-        &bucket,
-        &authority,
-        Seed {
-            channel: "stable",
-            version: "v1.2.3",
-            leaf: "SKILL.md",
-            body: b"# No Trailing Newline",
-        },
-    );
+    let (generation, _) = lodge(&bucket, &authority, skill(b"# No Trailing Newline"));
     let output = invoke(root.path(), &["--version", "v1.2.3"]);
     bucket.finish();
     assert!(output.status.success());
@@ -145,16 +136,7 @@ fn ending() {
 fn raw() {
     let (bucket, authority, root) = open(3, Some("1.2.3"), true);
     let body = b"---\nname: probe\n---\nExact bytes without trailing newline";
-    lodge(
-        &bucket,
-        &authority,
-        Seed {
-            channel: "stable",
-            version: "v1.2.3",
-            leaf: "SKILL.md",
-            body,
-        },
-    );
+    lodge(&bucket, &authority, skill(body));
     let output = invoke(root.path(), &["--raw"]);
     bucket.finish();
     assert!(output.status.success());
@@ -170,8 +152,7 @@ fn prerelease() {
         Seed {
             channel: "rc",
             version: "v1.2.3-rc.1",
-            leaf: "SKILL.md",
-            body: b"# RC Skill\n",
+            ..skill(b"# RC Skill\n")
         },
     );
     let output = invoke(root.path(), &["--version", "1.2.3-rc.1"]);
@@ -194,16 +175,7 @@ fn missing() {
 #[test]
 fn corrupted() {
     let (bucket, authority, root) = open(3, None, true);
-    let (_, prefix) = lodge(
-        &bucket,
-        &authority,
-        Seed {
-            channel: "stable",
-            version: "v1.2.3",
-            leaf: "SKILL.md",
-            body: b"# Authentic\n",
-        },
-    );
+    let (_, prefix) = lodge(&bucket, &authority, skill(b"# Authentic\n"));
     bucket.seed(&format!("{prefix}/objects/SKILL.md"), b"# Tampered!\n");
     let output = invoke(root.path(), &["--version", "v1.2.3", "--raw"]);
     bucket.finish();
@@ -216,6 +188,9 @@ fn undeclared() {
     let output = invoke(root.path(), &["--version", "v1.2.3"]);
     bucket.finish();
     refused(&output, "declares no skill");
+    let dir = tempfile::tempdir().expect("brief");
+    fs::write(dir.path().join("SKILL.md"), "# Brief").expect("write");
+    reject(&prove(root.path(), dir.path()), "declares no skill");
 }
 
 #[test]
@@ -233,16 +208,7 @@ fn invalid() {
 #[test]
 fn binary() {
     let (bucket, authority, root) = open(3, None, true);
-    lodge(
-        &bucket,
-        &authority,
-        Seed {
-            channel: "stable",
-            version: "v1.2.3",
-            leaf: "SKILL.md",
-            body: &[0xff, 0xfe, 0xfd],
-        },
-    );
+    lodge(&bucket, &authority, skill(&[0xff, 0xfe, 0xfd]));
     let output = invoke(root.path(), &["--version", "v1.2.3", "--raw"]);
     bucket.finish();
     refused(&output, "not UTF-8");
@@ -255,13 +221,75 @@ fn absent() {
         &bucket,
         &authority,
         Seed {
-            channel: "stable",
-            version: "v1.2.3",
             leaf: "OTHER.md",
-            body: b"# Not a skill\n",
+            ..skill(b"# Not a skill\n")
         },
     );
     let output = invoke(root.path(), &["--version", "v1.2.3"]);
     bucket.finish();
     refused(&output, "carries no SKILL.md");
+}
+
+fn prove(root: &Path, dir: &Path) -> Output {
+    invoke(root, &["--prove", dir.to_str().expect("path")])
+}
+
+fn reject(output: &Output, expected: &str) {
+    refused(output, expected);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stderr.starts_with(b"plumb depot: "));
+}
+
+#[test]
+fn proof() {
+    let (bucket, _, root) = open(0, None, true);
+    let dir = tempfile::tempdir().expect("brief");
+    let leaf = dir.path().join("SKILL.md");
+    reject(&prove(root.path(), dir.path()), "carries no SKILL.md");
+    for (body, report) in [
+        (
+            "你好\n".as_bytes(),
+            "SKILL.md: 7 bytes within a cap of 3072\n",
+        ),
+        (&[b'x'; 3072], "SKILL.md: 3072 bytes within a cap of 3072\n"),
+    ] {
+        fs::write(&leaf, body).expect("brief");
+        let output = prove(root.path(), dir.path());
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(output.stdout, report.as_bytes());
+    }
+    for (body, expected) in [
+        (
+            &[b'x'; 3073][..],
+            "3073 bytes where rule://seat/wayfinder caps 3072",
+        ),
+        (&[0xff], "is not UTF-8"),
+        (b"", "is empty"),
+    ] {
+        fs::write(&leaf, body).expect("brief");
+        reject(&prove(root.path(), dir.path()), expected);
+    }
+    fs::write(&leaf, "# Brief").expect("brief");
+    fs::write(dir.path().join("extra.md"), "extra").expect("sibling");
+    reject(&prove(root.path(), dir.path()), "entries beside SKILL.md");
+    bucket.finish();
+}
+
+#[cfg(unix)]
+#[test]
+fn symlink() {
+    let (bucket, _, root) = open(0, None, true);
+    let dir = tempfile::tempdir().expect("brief");
+    let alias = tempfile::tempdir().expect("alias");
+    let leaf = dir.path().join("SKILL.md");
+    fs::write(&leaf, "# Brief").expect("brief");
+    std::os::unix::fs::symlink(&leaf, alias.path().join("SKILL.md")).expect("file symlink");
+    reject(&prove(root.path(), alias.path()), "is not a regular file");
+    let link = alias.path().join("link");
+    std::os::unix::fs::symlink(dir.path(), &link).expect("directory symlink");
+    reject(
+        &prove(root.path(), &link.join(".")),
+        "is not a plain directory",
+    );
+    bucket.finish();
 }
