@@ -18,7 +18,7 @@ pub enum Deed {
         options: super::operator::Consign,
     },
     #[command(
-        about = "Read the skill a release version lodged on Depot",
+        about = "Read a lodged skill or prove a prepared skill directory",
         long_about = plumb::seat::resource!("help/depot/skill.txt")
     )]
     Skill {
@@ -31,6 +31,13 @@ pub enum Deed {
         version: Option<String>,
         #[arg(long, help = "Write only the exact verified SKILL.md bytes to stdout")]
         raw: bool,
+        #[arg(
+            long,
+            value_name = "DIR",
+            conflicts_with_all = ["version", "raw"],
+            help = "Prove a prepared skill directory against rule://seat/wayfinder"
+        )]
+        prove: Option<PathBuf>,
     },
     #[command(about = "Export the standing Depot skill brief into a directory")]
     Export {
@@ -72,7 +79,8 @@ pub fn run(deed: Deed) -> i32 {
             target,
             version,
             raw,
-        } => match Seat(&PathBuf::from(target.root)).skill(version, raw) {
+            prove,
+        } => match Seat(&PathBuf::from(target.root)).skill(version, raw, prove.as_deref()) {
             Ok(()) => 0,
             Err(error) => {
                 eprintln!("plumb depot: {error}");
@@ -110,7 +118,17 @@ impl Seat<'_> {
         ))
     }
 
-    fn skill(&self, version: Option<String>, raw: bool) -> Result<(), String> {
+    fn skill(
+        &self,
+        version: Option<String>,
+        raw: bool,
+        prove: Option<&Path>,
+    ) -> Result<(), String> {
+        if let Some(dir) = prove {
+            let report = super::operator::prove(self.0, dir)?;
+            return writeln!(io::stdout(), "{report}")
+                .map_err(|error| format!("cannot write skill proof: {error}"));
+        }
         let brief = self.read(version)?;
         write(&brief, raw)
     }
