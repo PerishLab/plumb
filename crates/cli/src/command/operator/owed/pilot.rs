@@ -1,6 +1,6 @@
 use super::{
     Seat,
-    native::Native,
+    decision::Native,
     successor::{Request, Stage},
 };
 use crate::shape::release::Spec;

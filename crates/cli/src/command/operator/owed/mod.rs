@@ -1,5 +1,5 @@
 mod decision;
-mod native;
+mod hint;
 mod origin;
 mod plan;
 pub(super) mod settle;
@@ -244,32 +244,7 @@ pub fn said(
     said.join("\n")
 }
 
-pub fn observed(spec: &Spec, marker: &str, home: Option<&Path>) -> Option<String> {
-    let home = home.filter(|_| spec.skill)?;
-    let product = &spec.product;
-    let lagging = plumb::skill::briefs(home, product)
-        .into_iter()
-        .filter(|brief| brief.below(marker))
-        .map(|brief| {
-            let held = brief.version.as_deref().map_or_else(
-                || "no brief".to_string(),
-                |version| format!("the {version} brief, below {marker}"),
-            );
-            format!(
-                "  {} seat {} holds {held}: install {product} {marker}, then run {product} skill upgrade",
-                brief.seat.agent,
-                brief.seat.path.display()
-            )
-        })
-        .collect::<Vec<_>>();
-    if lagging.is_empty() {
-        return None;
-    }
-    Some(format!(
-        "observed on this machine, not owed:\n{}",
-        lagging.join("\n")
-    ))
-}
+pub use hint::observed;
 
 pub fn shipped(record: Option<&Distribution>, commit: &str) -> bool {
     record.is_some_and(|held| held.complete() && held.commit == commit)

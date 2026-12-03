@@ -1,7 +1,6 @@
 use super::{
     Seat, below,
-    decision::{Decision, Result, require, stable},
-    native::Native,
+    decision::{Decision, Native, Result, require, stable},
     origin,
 };
 use crate::catalog::rules::release as law;
