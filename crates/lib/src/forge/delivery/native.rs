@@ -14,7 +14,7 @@ pub use evidence::Evidence;
 
 pub const SCHEMA: &str = "plumb.native-delivery/v1";
 
-pub struct Context<'a> {
+pub struct Scope<'a> {
     pub root: &'a Path,
     pub source: &'a str,
     pub target: &'a str,
@@ -22,11 +22,11 @@ pub struct Context<'a> {
 }
 
 pub trait Gate {
-    fn verify(&self, context: &Context<'_>) -> Result<Evidence, Refusal>;
+    fn verify(&self, context: &Scope<'_>) -> Result<Evidence, Refusal>;
 }
 
 pub trait Identity {
-    fn identify(&self, context: &Context<'_>) -> Result<Evidence, Refusal>;
+    fn identify(&self, context: &Scope<'_>) -> Result<Evidence, Refusal>;
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -54,7 +54,7 @@ pub fn prepare(request: Request<'_>, gate: &impl Gate) -> Result<Plan, Refusal> 
 impl Request<'_> {
     fn build(
         self,
-        observe: impl FnOnce(&Context<'_>) -> Result<Evidence, Refusal>,
+        observe: impl FnOnce(&Scope<'_>) -> Result<Evidence, Refusal>,
     ) -> Result<Plan, Refusal> {
         let issue = declarations(&self)?;
         let inspected = Landing {
@@ -78,7 +78,7 @@ impl Request<'_> {
                 "projected tree differs from source; update from the exact base before native verification",
             ));
         }
-        let context = Context {
+        let context = Scope {
             root,
             source: &draft.source,
             target: &draft.target,

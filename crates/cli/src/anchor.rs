@@ -66,7 +66,7 @@ impl Anchor<'_> {
         self.identity()
             .or_else(|| self.declared())
             .or_else(|| self.origin())
-            .or_else(|| self.basename())
+            .or_else(|| self.stem())
     }
 
     fn identity(&self) -> Option<String> {
@@ -105,7 +105,7 @@ impl Anchor<'_> {
         named(&url)
     }
 
-    fn basename(&self) -> Option<String> {
+    fn stem(&self) -> Option<String> {
         let root = std::fs::canonicalize(self.0).ok()?;
         home(&root)
             .unwrap_or(root)

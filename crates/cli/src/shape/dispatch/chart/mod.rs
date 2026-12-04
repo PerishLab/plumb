@@ -1,8 +1,8 @@
-mod helper;
+mod template;
 
-use helper::Template;
 use serde_json::Value as Json;
 use std::path::{Path, PathBuf};
+use template::Template;
 
 pub(crate) struct Evidence {
     pub(crate) env: Vec<(String, String)>,
@@ -44,12 +44,12 @@ impl Tree<'_> {
                 mismatch.push(path);
             }
         }
-        for (path, text) in self.helpers() {
+        for (path, text) in self.partials() {
             let template = Template(&text);
             for key in template.env() {
                 env.push((path.clone(), key));
             }
-            if template.mismatch() || helper::defined(&text) {
+            if template.mismatch() || template::defined(&text) {
                 mismatch.push(path);
             }
         }
@@ -102,7 +102,7 @@ impl Tree<'_> {
                 missing.push(self.relative(&path));
             }
         }
-        if workload && !helper::declared(&text) {
+        if workload && !template::declared(&text) {
             missing.push(self.relative(&values));
         }
     }
@@ -118,7 +118,7 @@ impl Tree<'_> {
         self.gather(&["yaml", "yml"])
     }
 
-    fn helpers(&self) -> Vec<(String, String)> {
+    fn partials(&self) -> Vec<(String, String)> {
         self.gather(&["tpl"])
     }
 
@@ -158,7 +158,7 @@ impl Tree<'_> {
         let mut checksum = false;
         for (_, text) in files {
             let template = Template(text);
-            map |= template.configmap();
+            map |= template.mapped();
             mount |= template.mount();
             checksum |= template.checksum();
         }

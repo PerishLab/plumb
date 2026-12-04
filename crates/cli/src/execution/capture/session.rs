@@ -1,4 +1,4 @@
-use super::context::{Admission, Context, directory};
+use super::binding::{Admission, Binding, directory};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -64,7 +64,7 @@ impl Session {
         Ok(format!("target.'cfg(all())'.runner={arguments}"))
     }
 
-    pub fn contexts(&self) -> Result<Vec<Context>, String> {
+    pub fn contexts(&self) -> Result<Vec<Binding>, String> {
         let root = directory(self.root.path())?;
         let entries = std::fs::read_dir(&root)
             .map_err(|error| error.to_string())?
@@ -78,7 +78,7 @@ impl Session {
             .iter()
             .enumerate()
             .map(|(index, admission)| {
-                let context: Context = read(&root.join(format!("{index}.json")))?;
+                let context: Binding = read(&root.join(format!("{index}.json")))?;
                 if !context.agrees(admission) {
                     return Err("captured Cargo context differs from its admission".into());
                 }

@@ -1,6 +1,6 @@
 use super::super::{Native, Reference, Tag, wire::Wire};
+use crate::declaration::qualification::Fault;
 use crate::semantics::version::Markers;
-use crate::windtun::qualification::Fault;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 pub fn setup() -> (Inputs, Selection) {
     let mut held = Inputs::new();
     held.append("v0.138.1", Decision::Same);
-    held.present();
+    held.place();
     let family = held.inspector().family(&held.reference, "plumb").unwrap();
     let selection = Selection {
         schema: Selection::SCHEMA.into(),
@@ -88,26 +88,26 @@ pub fn next(held: &Inputs, previous: &Selection) -> Selection {
 
 pub struct Initial(pub Inputs);
 
-impl plumb::windtun::qualification::Read for Initial {
+impl plumb::declaration::qualification::Read for Initial {
     fn bytes(
         &self,
         url: &str,
         limit: usize,
-    ) -> Result<Vec<u8>, plumb::windtun::qualification::Fault> {
+    ) -> Result<Vec<u8>, plumb::declaration::qualification::Fault> {
         self.0.fixture.bytes(url, limit)
     }
     fn optional(
         &self,
         url: &str,
         limit: usize,
-    ) -> Result<Option<Vec<u8>>, plumb::windtun::qualification::Fault> {
+    ) -> Result<Option<Vec<u8>>, plumb::declaration::qualification::Fault> {
         if self.0.fixture.values.contains_key(url) {
             self.bytes(url, limit).map(Some)
         } else {
             Ok(None)
         }
     }
-    fn image(&self, reference: &str) -> Result<String, plumb::windtun::qualification::Fault> {
+    fn image(&self, reference: &str) -> Result<String, plumb::declaration::qualification::Fault> {
         self.0.fixture.image(reference)
     }
 }

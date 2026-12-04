@@ -1,7 +1,7 @@
 use super::super::workflow::tree::Tree;
 pub(super) use super::super::world::{digest, execution};
 use super::{Selection, action::Binding, environment, tree::Index};
-use crate::command::cache::transport::Context;
+use crate::command::cache::transport::Carrier;
 use std::path::Path;
 
 pub(super) struct Check {
@@ -19,7 +19,7 @@ pub(super) struct Prepared {
     pub resolution: Option<plumb::packages::Resolution>,
     pub depot: String,
     pub material: String,
-    pub context: Option<Context>,
+    pub context: Option<Carrier>,
     pub channels: Option<plumb::packages::Channels>,
 }
 
@@ -55,7 +55,7 @@ impl Prepared {
                 None => plumb::packages::Observation::npm(&index.root, "local-locked"),
             })
             .transpose()?;
-        let context = Context::read(&index.root)?;
+        let context = Carrier::read(&index.root)?;
         let inputs = std::env::vars_os().collect::<Vec<_>>();
         let mut checks = Vec::new();
         for mut item in prepared {

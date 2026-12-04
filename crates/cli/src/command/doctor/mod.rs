@@ -30,7 +30,7 @@ struct Vocabulary {
     digest: Option<String>,
     retired: Option<usize>,
     coverage: Option<plumb::vocabulary::Coverage>,
-    hits: Vec<plumb::vocabulary::Hit>,
+    hits: Vec<plumb::vocabulary::Finding>,
     ok: bool,
     refusal: Option<plumb::vocabulary::Refusal>,
 }
@@ -199,7 +199,7 @@ impl Vocabulary {
                 retired: Some(report.retired),
                 coverage: Some(report.coverage),
                 hits: report.hits,
-                ok: report.ok,
+                ok: report.pass,
                 refusal: None,
             },
             Err(refusal) => Self {

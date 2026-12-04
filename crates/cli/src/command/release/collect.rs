@@ -1,5 +1,5 @@
+use plumb::declaration::qualification::Remote;
 use plumb::semantics::collection::Collector;
-use plumb::windtun::qualification::Remote;
 
 pub(super) struct Collect<'a> {
     pub repository: &'a str,

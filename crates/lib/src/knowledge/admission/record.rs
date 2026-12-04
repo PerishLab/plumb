@@ -1,7 +1,7 @@
 use super::{Native, Point, Reference, Transition, wire::Wire};
+use crate::declaration::qualification::Fault;
 use crate::seat::depot::v3::Pointer;
 use crate::semantics::{Release, Request};
-use crate::windtun::qualification::Fault;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

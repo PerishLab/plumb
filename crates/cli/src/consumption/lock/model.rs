@@ -19,7 +19,7 @@ pub type Fields = BTreeMap<String, Form>;
 type Memo = RefCell<BTreeMap<Vec<String>, Option<String>>>;
 
 pub struct Alias {
-    pub params: Vec<String>,
+    pub slots: Vec<String>,
     pub target: Form,
 }
 
@@ -175,7 +175,7 @@ impl Model {
             .collect();
         match self.aliases.get(&path) {
             Some(alias) if depth < 8 => {
-                self.expand(alias.target.substitute(&alias.params, &args), depth + 1)
+                self.expand(alias.target.substitute(&alias.slots, &args), depth + 1)
             }
             _ => Form::Named(path, args),
         }

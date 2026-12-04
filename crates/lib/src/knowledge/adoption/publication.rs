@@ -1,5 +1,5 @@
 use super::super::{World, wire::Wire};
-use crate::windtun::qualification::{Fault, Read, source::Source, world::plan};
+use crate::declaration::qualification::{Fault, Read, source::Source, world::plan};
 use serde_json::{Value, json};
 
 pub(in crate::semantics::admission) struct Reader<'a, R>(pub &'a R);

@@ -4,6 +4,8 @@ pub mod cli;
 pub mod config;
 #[path = "knowledge/cookbook/mod.rs"]
 pub mod cookbook;
+#[path = "knowledge/declaration.rs"]
+pub mod declaration;
 #[cfg(feature = "delivery")]
 #[path = "forge/delivery/kernel.rs"]
 pub mod delivery;
@@ -21,8 +23,6 @@ pub mod packages;
 pub mod preview;
 #[path = "knowledge/semantics/mod.rs"]
 pub mod semantics;
-#[path = "knowledge/windtun.rs"]
-pub mod windtun;
 #[cfg(feature = "vendor")]
 pub use forge::{github, land};
 pub use proof::guard::landing;

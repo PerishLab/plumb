@@ -47,7 +47,7 @@ pub(crate) enum Command {
     #[command(about = "Inspect Windtun declarations and current public qualification", long_about = plumb::seat::resource!("help/windtun.txt"))]
     Windtun {
         #[command(subcommand)]
-        deed: consumption::windtun::Deed,
+        deed: consumption::qualify::Deed,
     },
     #[command(about = "Inspect source locks and resolve staged Rust file-lock references", long_about = plumb::seat::resource!("help/lock.txt"))]
     Lock {

@@ -157,8 +157,8 @@ fn duplicates() {
 #[path = "recovery.rs"]
 mod recovery;
 
-#[path = "candidate/stale.rs"]
-mod stale;
+#[path = "candidate/expired.rs"]
+mod expired;
 
 #[path = "candidate/ambient.rs"]
 mod ambient;

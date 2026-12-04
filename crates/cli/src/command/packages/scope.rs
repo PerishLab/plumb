@@ -205,7 +205,7 @@ fn cold() {
 }
 
 #[test]
-fn issueonly() {
+fn issues() {
     plumb::depot::carry(crate::catalog::carried::FILES);
     let fixture = Fixture::new(json!({}));
     let source = fixture.repository("pub fn answer() -> u8 { 42 }\n");

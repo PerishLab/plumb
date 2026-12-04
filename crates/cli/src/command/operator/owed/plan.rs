@@ -199,7 +199,7 @@ mod tests {
                 close: false,
             }
         );
-        let noskill = State {
+        let unskilled = State {
             distributed: true,
             rejoined: true,
             changelog: true,
@@ -208,13 +208,13 @@ mod tests {
             wants: false,
         };
         assert!(
-            noskill
+            unskilled
                 .plan("v1.0.0", None, Some(PathBuf::from("brief")))
                 .expect_err("no skill")
                 .contains("no skill")
         );
         assert_eq!(
-            noskill.plan("v1.0.0", None, None).expect("close only"),
+            unskilled.plan("v1.0.0", None, None).expect("close only"),
             Plan {
                 changelog: None,
                 skill: None,

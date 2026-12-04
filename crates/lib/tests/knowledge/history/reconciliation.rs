@@ -9,7 +9,7 @@ impl Cumulative {
     fn new(marker: &str, decision: Decision) -> Self {
         let mut inputs = Inputs::new();
         inputs.append(marker, decision);
-        inputs.present();
+        inputs.place();
         Self(inputs)
     }
 
@@ -185,6 +185,9 @@ fn major() {
         .inspector()
         .historical(&held.record(), "plumb")
         .unwrap_err();
-    assert_eq!(fault.state, plumb::windtun::qualification::State::Unknown);
+    assert_eq!(
+        fault.state,
+        plumb::declaration::qualification::State::Unknown
+    );
     assert!(fault.reason.contains("user's decision"));
 }

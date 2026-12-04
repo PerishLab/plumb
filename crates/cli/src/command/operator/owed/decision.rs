@@ -1,5 +1,5 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
-use plumb::windtun::qualification::Read;
+use plumb::declaration::qualification::Read;
 use semver::Version;
 use serde::Deserialize;
 use serde_json::Value;

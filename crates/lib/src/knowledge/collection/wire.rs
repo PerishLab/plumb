@@ -1,4 +1,4 @@
-use crate::windtun::qualification::{Fault, Read};
+use crate::declaration::qualification::{Fault, Read};
 use serde::de::DeserializeOwned;
 use sha1::{Digest, Sha1};
 

@@ -5,7 +5,7 @@ use super::{
 };
 use crate::shape::release::Spec;
 use base64::{Engine, engine::general_purpose::STANDARD};
-use plumb::windtun::qualification::{Fault, Read};
+use plumb::declaration::qualification::{Fault, Read};
 use serde_json::{Value, json};
 use sha1::{Digest, Sha1};
 use sha2::Sha256;

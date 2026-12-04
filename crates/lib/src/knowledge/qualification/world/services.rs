@@ -1,5 +1,5 @@
 use super::super::{Fault, Read, Result, archive::Archive, source::Source, wire::Wire};
-use crate::windtun::Service;
+use crate::declaration::Service;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 

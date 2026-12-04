@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::{Identity, Manifest, Object};
+use super::{Entry, Identity, Manifest};
 
 #[derive(Debug)]
 pub struct Bundle {
@@ -34,7 +34,7 @@ impl Bundle {
             .iter()
             .map(|(path, body)| {
                 let file = base.join(path);
-                Ok(Object {
+                Ok(Entry {
                     path: path.clone(),
                     sha256: super::super::sha(body),
                     size: body.len() as u64,

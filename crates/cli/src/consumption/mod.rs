@@ -10,8 +10,8 @@ pub(crate) mod instance;
 pub mod lane;
 pub mod lock;
 pub mod metadata;
+pub mod qualify;
 pub mod skill;
-pub mod windtun;
 
 pub(crate) const DEPOT: &str = "https://depot.plumb.perish.uk";
 const CONFIGURATION: &str = "PLUMB_CONFIGURATION";

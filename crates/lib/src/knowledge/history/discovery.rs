@@ -1,6 +1,6 @@
 use super::super::{Inspector, Reference, wire::Wire};
 use super::History;
-use crate::windtun::qualification::{Fault, Read};
+use crate::declaration::qualification::{Fault, Read};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

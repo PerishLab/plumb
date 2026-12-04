@@ -10,7 +10,7 @@ pub struct Native {
 }
 
 impl Native {
-    pub fn validate(&self) -> Result<(), crate::windtun::qualification::Fault> {
+    pub fn validate(&self) -> Result<(), crate::declaration::qualification::Fault> {
         use super::wire::Wire;
         Wire::require(
             self.run > 0 && self.attempt > 0 && self.job > 0,

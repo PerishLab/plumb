@@ -16,7 +16,7 @@ pub struct Control {
     host: String,
 }
 
-pub struct Object {
+pub struct Payload {
     pub body: Vec<u8>,
     pub etag: Option<String>,
 }
@@ -64,7 +64,7 @@ impl Control {
         })
     }
 
-    pub fn read(&self, key: &str) -> Result<Outcome<Object>, String> {
+    pub fn read(&self, key: &str) -> Result<Outcome<Payload>, String> {
         let started = std::time::Instant::now();
         for attempt in 0..ATTEMPTS {
             pause(attempt);
@@ -84,7 +84,7 @@ impl Control {
         unreachable!()
     }
 
-    fn get(&self, signed: Signed) -> Result<Outcome<Object>, ureq::Error> {
+    fn get(&self, signed: Signed) -> Result<Outcome<Payload>, ureq::Error> {
         match ureq::get(&signed.url)
             .header("host", &self.host)
             .header("x-amz-content-sha256", signed.payload)
@@ -99,7 +99,7 @@ impl Control {
                     .and_then(|value| value.to_str().ok())
                     .map(str::to_string);
                 let body = response.into_body().read_to_vec()?;
-                Ok(Outcome::Held(Object { body, etag }))
+                Ok(Outcome::Held(Payload { body, etag }))
             }
             Err(ureq::Error::StatusCode(404)) => Ok(Outcome::Missing),
             Err(error) => Err(error),

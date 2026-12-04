@@ -24,7 +24,7 @@ impl Image {
         output.flush().map_err(|error| error.to_string())?;
         drop(output);
         executable(&path)?;
-        let tool = plumb::config::Tool::at(super::context::directory(&path)?)?;
+        let tool = plumb::config::Tool::at(super::binding::directory(&path)?)?;
         Ok(Self { _root: root, tool })
     }
 

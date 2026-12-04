@@ -4,8 +4,8 @@ mod source;
 mod wire;
 
 use super::{Snapshot, Source};
+use crate::declaration::qualification::{Fault, Read, State};
 use crate::seat::depot::v3::Pointer;
-use crate::windtun::qualification::{Fault, Read, State};
 pub use scene::Scene;
 use serde::Serialize;
 use serde_json::Value;

@@ -1,6 +1,6 @@
 use super::super::{Inspector, Native, Reference, Tag, wire::Wire};
 use super::{Checkpoint, Discovery, History};
-use crate::windtun::qualification::{Fault, Read};
+use crate::declaration::qualification::{Fault, Read};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 

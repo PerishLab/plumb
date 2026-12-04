@@ -1,6 +1,6 @@
 use super::*;
+use plumb::declaration::qualification::{Fault, Read};
 use plumb::semantics::admission::{Discovery, Retention};
-use plumb::windtun::qualification::{Fault, Read};
 
 const TAGS: &str = "https://api.github.com/repos/PerishLab/plumb/tags?per_page=100&page=1";
 
@@ -186,7 +186,10 @@ fn undiscovered() {
     let fault = Inspector::new(source)
         .retain(&request, "plumb")
         .unwrap_err();
-    assert_eq!(fault.state, plumb::windtun::qualification::State::Unknown);
+    assert_eq!(
+        fault.state,
+        plumb::declaration::qualification::State::Unknown
+    );
     assert!(fault.reason.contains("undiscovered"));
 }
 
@@ -214,6 +217,9 @@ fn capacity() {
     let fault = Inspector::new(source)
         .retain(&request, "plumb")
         .unwrap_err();
-    assert_eq!(fault.state, plumb::windtun::qualification::State::Unknown);
+    assert_eq!(
+        fault.state,
+        plumb::declaration::qualification::State::Unknown
+    );
     assert!(fault.reason.contains("capacity"));
 }

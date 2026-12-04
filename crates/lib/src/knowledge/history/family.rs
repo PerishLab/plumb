@@ -1,5 +1,5 @@
 use super::super::{Frame, Inspector, Origin, Record, Reference, wire::Wire};
-use crate::windtun::qualification::{Fault, Read};
+use crate::declaration::qualification::{Fault, Read};
 use serde::Serialize;
 use std::collections::BTreeSet;
 

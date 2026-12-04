@@ -1,6 +1,6 @@
 use super::fixture;
+use plumb::declaration::qualification::{Fault, Read, State};
 use plumb::semantics::admission::{Checkpoint, Discovery, Inspector, Selector, Tag};
-use plumb::windtun::qualification::{Fault, Read, State};
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;

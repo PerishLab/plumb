@@ -33,7 +33,7 @@ pub struct Shape {
     pub bounds: Vec<(String, bool)>,
     pub components: bool,
     pub rust: bool,
-    pub runseal: bool,
+    pub custody: bool,
     pub seal: Option<String>,
     pub containers: Vec<(String, String)>,
     pub edition: Option<String>,
@@ -61,7 +61,7 @@ pub struct Shape {
     pub layout: layout::Read,
     pub(crate) preview: Result<Vec<product::preview::App>, String>,
     pub(crate) qualification: Result<(), String>,
-    pub(crate) windtun: Option<Result<(), String>>,
+    pub(crate) declared: Option<Result<(), String>>,
 }
 
 struct Root<'a>(&'a Path);
@@ -215,17 +215,17 @@ pub fn capture(
             (path, exists)
         })
         .collect();
-    let (runseal, seal) = match section::read(root, "runseal.toml", "runseal") {
+    let (custody, seal) = match section::read(root, "runseal.toml", "runseal") {
         section::State::Absent => (root.join(".runseal").is_dir(), None),
         section::State::Unread(why) => (true, Some(why)),
         section::State::Held(_, _) => (true, None),
     };
     let preview = product::preview::Seat::new(root).read(snapshot.as_ref());
     let qualification = product::qualification::read(root, &preview, snapshot.as_ref());
-    let windtun = snapshot
+    let declared = snapshot
         .as_ref()
         .ok()
-        .map(|snapshot| plumb::windtun::declared(snapshot).map(|_| ()));
+        .map(|snapshot| plumb::declaration::declared(snapshot).map(|_| ()));
     let anchor = crate::anchor::Anchor(root);
     let repo = anchor.repo();
     Shape {
@@ -244,7 +244,7 @@ pub fn capture(
         bounds,
         components: root.join("packages/components").is_dir(),
         rust: root.join("Cargo.toml").exists(),
-        runseal,
+        custody,
         seal,
         containers: lanes.containers(),
         edition: seat.edition(),
@@ -275,7 +275,7 @@ pub fn capture(
         layout: held,
         preview,
         qualification,
-        windtun,
+        declared,
     }
 }
 

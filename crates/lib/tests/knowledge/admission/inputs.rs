@@ -1,6 +1,6 @@
 use super::baseline;
+use plumb::declaration::qualification::State;
 use plumb::semantics::admission::{Inspector, Record};
-use plumb::windtun::qualification::State;
 use serde_json::Value;
 
 const JOBS: &str =

@@ -128,7 +128,7 @@ pub(super) fn material(worlds: &[String]) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::command::cache::transport::{Context, Session};
+    use crate::command::cache::transport::{Carrier, Session};
     use crate::command::guard::precommit::cargo::Lease;
     use std::path::Path;
     use std::process::{Command, Output};
@@ -216,7 +216,7 @@ mod tests {
         assert!(output.status.success());
         git(root.path(), &["add", "."]);
         let lease = Lease::new(root.path()).unwrap();
-        let context = Context {
+        let context = Carrier {
             image: format!("sha256:{}", "e".repeat(64)),
         };
         let first = Session::begin(root.path(), &lease, "same-compile-conditions", &context)

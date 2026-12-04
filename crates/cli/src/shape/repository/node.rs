@@ -35,9 +35,9 @@ pub fn read(root: &Path) -> Vec<(String, String)> {
 
 pub(super) fn manifests(root: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
-    let rootmanifest = root.join("package.json");
-    if rootmanifest.is_file() {
-        found.push(rootmanifest);
+    let manifest = root.join("package.json");
+    if manifest.is_file() {
+        found.push(manifest);
     }
     for seat in ["apps", "packages"] {
         let Ok(entries) = std::fs::read_dir(root.join(seat)) else {

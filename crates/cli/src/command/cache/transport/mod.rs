@@ -1,5 +1,5 @@
 mod artifact;
-pub(super) mod context;
+pub(super) mod carrier;
 pub(super) mod inputs;
 pub(super) mod provider;
 pub(super) mod record;
@@ -10,7 +10,7 @@ pub(super) mod target;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use context::Context;
+pub(crate) use carrier::Carrier;
 pub(crate) use session::Session;
 
 use super::parcel::Receipt;
@@ -105,7 +105,7 @@ fn report(root: &Path, action: Action) -> Result<Report, String> {
     let bucket = crate::command::guard::precommit::cargo::seat(root, &tree)?;
     let context = bucket
         .as_ref()
-        .map(|_| Context::read(root))
+        .map(|_| Carrier::read(root))
         .transpose()?
         .flatten();
     let repository = crate::command::guard::precommit::cargo::identity(root)?;

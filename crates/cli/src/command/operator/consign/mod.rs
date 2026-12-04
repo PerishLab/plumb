@@ -233,4 +233,4 @@ fn text(root: &Path, args: &[&str]) -> Result<String, String> {
 mod proof;
 
 #[cfg(test)]
-mod readback;
+mod confirm;

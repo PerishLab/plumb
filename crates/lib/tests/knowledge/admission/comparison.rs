@@ -182,7 +182,10 @@ fn effective() {
         plumb::guard::Runtime::seal(&world.guard.commit, &world.guard.guard).unwrap();
     world.validate().unwrap();
     let fault = Binding::new(&inputs.snapshot, &world).unwrap_err();
-    assert_eq!(fault.state, plumb::windtun::qualification::State::Unknown);
+    assert_eq!(
+        fault.state,
+        plumb::declaration::qualification::State::Unknown
+    );
     assert!(fault.reason.contains("complete effective-source materials"));
 }
 

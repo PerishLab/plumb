@@ -1,5 +1,5 @@
 use super::*;
-use crate::windtun::qualification::State;
+use crate::declaration::qualification::State;
 use std::io::{Cursor, Error, ErrorKind};
 
 struct Broken {

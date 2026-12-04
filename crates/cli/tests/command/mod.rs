@@ -5,8 +5,8 @@ mod lane;
 mod lock;
 mod metadata;
 mod observation;
+mod qualify;
 mod surface;
-mod windtun;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

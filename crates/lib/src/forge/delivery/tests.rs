@@ -214,7 +214,7 @@ fn projection() {
 }
 
 #[test]
-fn readback() {
+fn replay() {
     let repo = Repo::new();
     let plan = plan(&repo, &Check::new("ok"));
     let message = git(repo.root(), &["log", "-1", "--format=%B", &plan.candidate]);

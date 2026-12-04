@@ -1,4 +1,4 @@
-use super::super::{Context, Evidence, Gate, Identity};
+use super::super::{Evidence, Gate, Identity, Scope};
 use crate::landing::Refusal;
 use std::cell::Cell;
 use std::path::Path;
@@ -68,7 +68,7 @@ impl Check {
 }
 
 impl Gate for Check {
-    fn verify(&self, context: &Context<'_>) -> Result<Evidence, Refusal> {
+    fn verify(&self, context: &Scope<'_>) -> Result<Evidence, Refusal> {
         self.calls.set(self.calls.get() + 1);
         if self.event == "failure" {
             return Err(super::super::refuse("native", "gate failed"));
@@ -78,7 +78,7 @@ impl Gate for Check {
 }
 
 impl Identity for Check {
-    fn identify(&self, context: &Context<'_>) -> Result<Evidence, Refusal> {
+    fn identify(&self, context: &Scope<'_>) -> Result<Evidence, Refusal> {
         self.identified.set(self.identified.get() + 1);
         let mut evidence = self.observe(context);
         if self.event == "identity" {
@@ -89,7 +89,7 @@ impl Identity for Check {
 }
 
 impl Check {
-    fn observe(&self, context: &Context<'_>) -> Evidence {
+    fn observe(&self, context: &Scope<'_>) -> Evidence {
         let mut evidence = Evidence {
             authority: "native.test/v1".to_string(),
             source: context.source.to_string(),

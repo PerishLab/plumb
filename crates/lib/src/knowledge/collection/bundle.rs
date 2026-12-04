@@ -1,5 +1,5 @@
 use super::wire::Wire;
-use crate::windtun::qualification::Fault;
+use crate::declaration::qualification::Fault;
 use serde::Deserialize;
 use std::collections::BTreeSet;
 

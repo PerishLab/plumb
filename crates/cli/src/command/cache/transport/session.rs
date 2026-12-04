@@ -1,5 +1,5 @@
 use super::SCHEMA;
-use super::context::Context;
+use super::carrier::Carrier;
 use super::inputs::Inputs;
 use super::inputs::Stamp;
 use super::record::Hint;
@@ -12,7 +12,7 @@ pub(crate) struct Session<'a> {
     root: &'a Path,
     lease: &'a Lease,
     world: &'a str,
-    context: &'a Context,
+    context: &'a Carrier,
 }
 
 impl<'a> Session<'a> {
@@ -20,7 +20,7 @@ impl<'a> Session<'a> {
         root: &'a Path,
         lease: &'a Lease,
         world: &'a str,
-        context: &'a Context,
+        context: &'a Carrier,
     ) -> Result<Option<Self>, String> {
         let session = Self {
             root,
@@ -108,7 +108,7 @@ pub(super) fn cause(
     hint: Option<&Hint>,
     root: &Path,
     world: &str,
-    context: &Context,
+    context: &Carrier,
 ) -> &'static str {
     match hint {
         None => "missing",
@@ -127,7 +127,7 @@ mod tests {
     #[test]
     fn causes() {
         let root = Path::new("/seat");
-        let context = Context {
+        let context = Carrier {
             image: "image".into(),
         };
         let held = |ready: bool, source: &str, world: &str, image: &str| Hint {

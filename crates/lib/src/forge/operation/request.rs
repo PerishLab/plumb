@@ -1,5 +1,5 @@
 use super::super::Digest;
-use super::super::evidence::{Context, Reason};
+use super::super::evidence::{Frame, Reason};
 use super::{Assessment, Authorization, Intent, State, Writer};
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -10,13 +10,13 @@ pub struct Request(Parts);
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Parts {
-    context: Context,
+    context: Frame,
     intent: Intent,
     expected: Option<State>,
 }
 
 impl Request {
-    pub fn new(context: Context, intent: Intent, expected: Option<State>) -> Result<Self, String> {
+    pub fn new(context: Frame, intent: Intent, expected: Option<State>) -> Result<Self, String> {
         checked(Parts {
             context,
             intent,
@@ -24,7 +24,7 @@ impl Request {
         })
     }
 
-    pub fn context(&self) -> &Context {
+    pub fn context(&self) -> &Frame {
         &self.0.context
     }
 

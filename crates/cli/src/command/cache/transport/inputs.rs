@@ -29,7 +29,7 @@ impl Input {
     }
 
     pub fn valid(&self, until: Stamp) -> bool {
-        super::context::hex(&self.sha) && self.stamp.time().is_ok() && self.stamp <= until
+        super::carrier::hex(&self.sha) && self.stamp.time().is_ok() && self.stamp <= until
     }
 
     pub fn same(&self, other: &Self) -> bool {

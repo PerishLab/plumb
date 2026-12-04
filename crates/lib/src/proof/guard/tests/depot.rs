@@ -19,7 +19,7 @@ pub(super) fn serve(tamper: bool) -> (String, String) {
             },
             kind: v3::Kind::Configuration,
         },
-        vec![v3::Object {
+        vec![v3::Entry {
             path: "rules/catalog.toml".into(),
             sha256: sha(body),
             size: body.len() as u64,

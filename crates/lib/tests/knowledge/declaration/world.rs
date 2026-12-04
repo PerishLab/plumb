@@ -1,5 +1,5 @@
 use super::{binary::Binary, material::Codec};
-use plumb::windtun::qualification::{Fault, Read, Result};
+use plumb::declaration::qualification::{Fault, Read, Result};
 use serde_json::{Value, json};
 use std::{cell::RefCell, collections::BTreeMap};
 
@@ -96,7 +96,7 @@ impl Fixture {
             ),
             &Codec::content("plumb.toml", text.as_bytes()),
         );
-        self.declaration = json!({"schema":"wharf.trial.declaration/v1","source":source,"authority":"https://releases.keel.perish.uk","manifest":Codec::sha(text.as_bytes()),"specification":plumb::windtun::parse(text).unwrap().unwrap()});
+        self.declaration = json!({"schema":"wharf.trial.declaration/v1","source":source,"authority":"https://releases.keel.perish.uk","manifest":Codec::sha(text.as_bytes()),"specification":plumb::declaration::parse(text).unwrap().unwrap()});
     }
 
     pub fn publication(&mut self, source: &Value, channel: &str) -> Value {
@@ -150,9 +150,9 @@ impl Fixture {
     }
 
     fn scene(&mut self) {
-        use plumb::depot::v3::{Identity, Kind, Manifest, Marker, Object, Pointer, Publication};
+        use plumb::depot::v3::{Entry, Identity, Kind, Manifest, Marker, Pointer, Publication};
         let raw = b"name = 'health'\n";
-        let object = Object {
+        let object = Entry {
             path: "keel/health.toml".into(),
             sha256: Codec::sha(raw),
             size: raw.len() as u64,

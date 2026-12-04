@@ -1,4 +1,4 @@
-use crate::command::cache::transport::Context;
+use crate::command::cache::transport::Carrier;
 use crate::command::cache::transport::record::Hint;
 use crate::command::cache::transport::target::{Target, triple};
 
@@ -49,7 +49,7 @@ fn host() {
 #[test]
 fn reasons() {
     let root = tempfile::tempdir().unwrap();
-    let context = Context {
+    let context = Carrier {
         image: format!("sha256:{}", "a".repeat(64)),
     };
     assert_eq!(

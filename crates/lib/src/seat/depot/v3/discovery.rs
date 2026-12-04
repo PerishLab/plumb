@@ -28,7 +28,7 @@ impl Channel<'_> {
         let bytes = pull(&format!("{source}/{key}"))?
             .ok_or_else(|| format!("depot channel pointer is absent: {source}/{key}"))?;
         let pointer = Pointer::parse(&bytes)?;
-        self.matchup(&pointer, source)?;
+        self.align(&pointer, source)?;
         self.cross(&pointer, source)?;
         Ok(pointer)
     }
@@ -56,7 +56,7 @@ impl Channel<'_> {
         Ok(Discovered { pointer, bundle })
     }
 
-    fn matchup(&self, pointer: &Pointer, source: &str) -> Result<(), String> {
+    fn align(&self, pointer: &Pointer, source: &str) -> Result<(), String> {
         if pointer.product != self.product
             || pointer.channel != self.channel
             || pointer.kind != self.kind

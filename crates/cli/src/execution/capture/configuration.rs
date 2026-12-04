@@ -62,7 +62,7 @@ fn environment(key: &std::ffi::OsStr) -> bool {
 }
 
 pub(super) fn foreign(root: &Path, command: &Command) -> Result<bool, String> {
-    let physical = super::context::directory(root)?;
+    let physical = super::binding::directory(root)?;
     let mut directories = physical
         .ancestors()
         .skip(1)

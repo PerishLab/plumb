@@ -30,7 +30,7 @@ impl Template<'_> {
         false
     }
 
-    pub(super) fn configmap(&self) -> bool {
+    pub(super) fn mapped(&self) -> bool {
         documents(self.0).any(|doc| {
             let mut kind = false;
             let mut key = false;

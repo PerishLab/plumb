@@ -26,7 +26,7 @@ fn declaration() {
     let absent = inspect(root.path());
     assert!(absent.status.success(), "{:?}", absent);
     let result: serde_json::Value = serde_json::from_slice(&absent.stdout).unwrap();
-    assert_eq!(result["schema"], plumb::windtun::SCHEMA);
+    assert_eq!(result["schema"], plumb::declaration::SCHEMA);
     assert!(result["manifest"].is_null());
     assert!(result["windtun"].is_null());
     for text in [
@@ -43,8 +43,8 @@ fn declaration() {
         );
         assert_eq!(result["windtun"]["cases"], serde_json::json!(["writer"]));
         assert_eq!(
-            plumb::windtun::parse(&text),
-            plumb::guard::seatrial::parse(&text)
+            plumb::declaration::parse(&text),
+            plumb::guard::suite::parse(&text)
         );
     }
 }

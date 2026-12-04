@@ -1,6 +1,6 @@
 use super::super::{Inspector, Reference, policy, producer, wire::Wire};
 use super::{Checkpoint, History};
-use crate::windtun::qualification::{Fault, Read};
+use crate::declaration::qualification::{Fault, Read};
 use serde_json::Value;
 use std::collections::BTreeSet;
 

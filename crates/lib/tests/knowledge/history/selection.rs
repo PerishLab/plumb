@@ -2,9 +2,9 @@ mod changes;
 mod fixture;
 
 use fixture::{issued, publish};
+use plumb::declaration::qualification::State;
 use plumb::semantics::Decision;
 use plumb::semantics::admission::{Checkpoint, Selection, Selector, Tag};
-use plumb::windtun::qualification::State;
 use serde_json::json;
 
 #[test]
@@ -90,7 +90,7 @@ fn root() {
 fn descendant() {
     let (mut held, first) = fixture::setup();
     held.append("v0.139.0", Decision::Changed);
-    held.present();
+    held.place();
     let next = fixture::next(&held, &first);
     issued(&mut held, &next);
     publish(&mut held, &next);
@@ -124,7 +124,7 @@ fn rollback() {
     let (mut held, first) = fixture::setup();
     let old = first.clone();
     held.append("v0.139.0", Decision::Changed);
-    held.present();
+    held.place();
     publish(&mut held, &old);
     assert!(
         held.inspector()
@@ -173,7 +173,7 @@ fn canonical() {
 fn sequence() {
     let (mut held, first) = fixture::setup();
     held.append("v0.139.0", Decision::Changed);
-    held.present();
+    held.place();
     let mut next = fixture::next(&held, &first);
     next.sequence += 1;
     assert!(

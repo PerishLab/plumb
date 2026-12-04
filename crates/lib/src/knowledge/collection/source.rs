@@ -1,9 +1,9 @@
 use super::wire::Wire;
-use crate::semantics::Source;
-use crate::windtun::{
+use crate::declaration::{
     Declaration,
     qualification::{Fault, Read},
 };
+use crate::semantics::Source;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -147,7 +147,7 @@ impl<R: Read> Reader<'_, R> {
                 == Some(product),
             "product declaration names another source",
         )?;
-        let declaration = crate::windtun::parse(text).map_err(Fault::refused)?;
+        let declaration = crate::declaration::parse(text).map_err(Fault::refused)?;
         Ok(Subject {
             source: Source {
                 repository: repository.into(),

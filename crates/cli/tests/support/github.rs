@@ -3,10 +3,10 @@ use std::sync::OnceLock;
 
 pub fn executable(path: &Path, mode: &str) {
     assert!(matches!(mode, "basic" | "recovery"));
-    let helper = binary().to_str().unwrap().replace('\'', "'\\''");
+    let program = binary().to_str().unwrap().replace('\'', "'\\''");
     plumb::testing::executable(
         path,
-        format!("#!/bin/sh\nexec '{helper}' {mode} \"${{0%/*}}\" \"$@\"\n"),
+        format!("#!/bin/sh\nexec '{program}' {mode} \"${{0%/*}}\" \"$@\"\n"),
     );
 }
 

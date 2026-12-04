@@ -1,8 +1,8 @@
 use super::super::{Inspector, Record, Reference, Transition, wire::Wire};
 use super::Family;
+use crate::declaration::qualification::{Fault, Read};
 use crate::semantics::State;
 use crate::semantics::version::Markers;
-use crate::windtun::qualification::{Fault, Read};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]

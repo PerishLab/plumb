@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(transparent)]
-pub struct Context(Parts);
+pub struct Frame(Parts);
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -14,7 +14,7 @@ struct Parts {
     adaptor: Atom,
 }
 
-impl Context {
+impl Frame {
     pub fn new(
         requested: Address,
         request: Digest,
@@ -46,15 +46,15 @@ impl Context {
     }
 }
 
-impl<'de> Deserialize<'de> for Context {
+impl<'de> Deserialize<'de> for Frame {
     fn deserialize<D: Deserializer<'de>>(reader: D) -> Result<Self, D::Error> {
         checked(Parts::deserialize(reader)?).map_err(serde::de::Error::custom)
     }
 }
 
-fn checked(parts: Parts) -> Result<Context, String> {
+fn checked(parts: Parts) -> Result<Frame, String> {
     if parts.revision == 0 {
         return Err("lane evidence needs a positive revision".into());
     }
-    Ok(Context(parts))
+    Ok(Frame(parts))
 }

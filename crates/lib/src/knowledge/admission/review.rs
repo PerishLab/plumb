@@ -1,5 +1,5 @@
 use super::{Comparison, Definition, Judgment, Reference, wire::Wire};
-use crate::windtun::qualification::{Fault, Read};
+use crate::declaration::qualification::{Fault, Read};
 use serde::Serialize;
 use serde_json::Value;
 

@@ -48,7 +48,7 @@ mod tests {
         let mut bodies = std::collections::BTreeMap::new();
         for (path, text) in crate::catalog::carried::FILES {
             let bytes = text.as_bytes().to_vec();
-            objects.push(v3::Object {
+            objects.push(v3::Entry {
                 path: (*path).into(),
                 sha256: sha(&bytes),
                 size: bytes.len() as u64,

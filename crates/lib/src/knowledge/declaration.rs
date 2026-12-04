@@ -14,7 +14,8 @@ pub const COMBINATION: &str = "plumb.windtun.declaration/v2";
 pub struct Inspection {
     pub schema: &'static str,
     pub manifest: Option<String>,
-    pub windtun: Option<Declaration>,
+    #[serde(rename = "windtun")]
+    pub held: Option<Declaration>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -94,7 +95,7 @@ pub fn inspect(root: &Path) -> Result<Inspection, String> {
         return Ok(Inspection {
             schema: SCHEMA,
             manifest: None,
-            windtun: None,
+            held: None,
         });
     };
     if !metadata.file_type().is_file() {
@@ -102,9 +103,9 @@ pub fn inspect(root: &Path) -> Result<Inspection, String> {
     }
     let raw = std::fs::read(path).map_err(|error| format!("cannot read plumb.toml: {error}"))?;
     let text = std::str::from_utf8(&raw).map_err(|_| "invalid declaration UTF-8")?;
-    let windtun = parse(text)?;
+    let held = parse(text)?;
     Ok(Inspection {
-        schema: if windtun
+        schema: if held
             .as_ref()
             .is_some_and(|value| !value.services.is_empty())
         {
@@ -113,7 +114,7 @@ pub fn inspect(root: &Path) -> Result<Inspection, String> {
             SCHEMA
         },
         manifest: Some(format!("{:x}", Sha256::digest(&raw))),
-        windtun,
+        held,
     })
 }
 

@@ -259,7 +259,7 @@ mod tests {
                 },
                 kind: v3::Kind::Configuration,
             },
-            vec![v3::Object {
+            vec![v3::Entry {
                 path: "rules/catalog.toml".into(),
                 sha256: sha(&bytes),
                 size: bytes.len() as u64,

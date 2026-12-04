@@ -57,7 +57,7 @@ fn duplicate() {
 fn empty() {
     let fixture = tempfile::tempdir().expect("fixture");
     let report = scan(fixture.path(), &dictionary(&[])).expect("empty report");
-    assert!(report.ok);
+    assert!(report.pass);
     assert_eq!(report.retired, 0);
     assert_eq!(report.coverage.tracked, 0);
 }
@@ -84,7 +84,7 @@ fn closure() {
     std::fs::write(root.join("docs/CHANGELOG/v1/INDEX.md"), "retired\n").expect("history");
     git(root, &["add", "-A"]);
     let report = scan(root, &dictionary(&[encode("retired").expect("encode")])).expect("scan");
-    assert!(!report.ok);
+    assert!(!report.pass);
     assert_eq!(report.coverage.tracked, 2);
     assert_eq!(report.coverage.scanned, 2);
     assert_eq!(report.coverage.exempt, 0);
@@ -158,7 +158,7 @@ fn gitlink() {
     let cache = format!("160000,{oid},vendor/child");
     git(root, &["update-index", "--add", "--cacheinfo", &cache]);
     let report = scan(root, &dictionary(&[encode("retired").expect("encode")])).expect("scan");
-    assert!(report.ok);
+    assert!(report.pass);
     assert_eq!(report.coverage.scanned, 1);
     assert!(report.hits.is_empty());
 }

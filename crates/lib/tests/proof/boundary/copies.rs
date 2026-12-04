@@ -21,7 +21,7 @@ fn destination() {
     let report = inspect(&repo, &base, &head, &["source"]);
     assert_eq!(report.changed, ["copied/item.rs"]);
     assert_eq!(report.outside, ["copied/item.rs"]);
-    assert!(!report.ok);
+    assert!(!report.pass);
 }
 
 #[test]
@@ -47,7 +47,7 @@ fn modified() {
     let report = inspect(&repo, &base, &head, &["copied"]);
     assert_eq!(report.changed, ["copied/item.rs", "source/item.rs"]);
     assert_eq!(report.outside, ["source/item.rs"]);
-    assert!(!report.ok);
+    assert!(!report.pass);
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn renamed() {
         ["copied/first.rs", "copied/second.rs", "source/item.rs"]
     );
     assert_eq!(report.outside, ["source/item.rs"]);
-    assert!(!report.ok);
+    assert!(!report.pass);
 }
 
 #[cfg(target_os = "linux")]

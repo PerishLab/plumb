@@ -27,7 +27,7 @@ pub fn judge(evidence: &Evidence) -> Found {
             format!("test {test} sits outside {seat}"),
         ));
     }
-    if let Some(held) = &evidence.manager {
+    if let Some(held) = &evidence.packager {
         found.push(wrong(
             &rule::PACKAGE_MANAGER_ABSENT,
             format!(

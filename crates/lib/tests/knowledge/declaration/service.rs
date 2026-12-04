@@ -1,5 +1,5 @@
 use super::{material::Codec, world::Fixture};
-use plumb::windtun::qualification::{Inspector, State};
+use plumb::declaration::qualification::{Inspector, State};
 use serde_json::{Value, json};
 
 const DECLARATION: &str = "[windtun.services.locus]\nauthority=\"https://releases.locus.perish.uk\"\nchannel=\"stable\"\n[windtun.services.locus.placement]\nartifact=\"linux-x64-deb\"\nentry=\"locus-api\"\n[windtun.services.locus.placement.paths]\nlocus-api=\"usr/bin/locus-api\"\n";
@@ -19,7 +19,7 @@ pub fn fixture() -> Fixture {
     f.declaration["schema"] = json!("wharf.trial.declaration/v2");
     f.declaration["manifest"] = json!(Codec::sha(text.as_bytes()));
     f.declaration["specification"] =
-        serde_json::to_value(plumb::windtun::parse(&text).unwrap().unwrap()).unwrap();
+        serde_json::to_value(plumb::declaration::parse(&text).unwrap().unwrap()).unwrap();
     let url = "https://releases.keel.perish.uk/v1/releases/rc/v1.0.0-rc.1/distribution.json";
     let mut distribution = f.get(url);
     distribution["trial"] = f.declaration.clone();
@@ -99,11 +99,11 @@ fn declaration() {
         ("entry=", "unknown="),
     ] {
         assert!(
-            plumb::windtun::parse(&text.replace(from, to)).is_err(),
+            plumb::declaration::parse(&text.replace(from, to)).is_err(),
             "{from}"
         );
     }
-    let service: plumb::windtun::Service =
+    let service: plumb::declaration::Service =
         serde_json::from_value(f.declaration["specification"]["services"]["locus"].clone())
             .unwrap();
     assert!(service.validate("locus").is_ok());
@@ -162,7 +162,7 @@ fn integrity() {
 }
 
 mod baseline {
-    use plumb::windtun::parse;
+    use plumb::declaration::parse;
 
     const DECLARED: &str = r#"[guard.seatrial]
 cases = ["health-lite", "again-lite"]

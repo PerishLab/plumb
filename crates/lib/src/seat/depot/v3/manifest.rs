@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 use super::value::Value;
-use super::{FORMAT, Identity, Kind, Marker, Object};
+use super::{Entry, FORMAT, Identity, Kind, Marker};
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -13,11 +13,11 @@ pub struct Manifest {
     pub version: String,
     pub marker: Marker,
     pub kind: Kind,
-    pub objects: Vec<Object>,
+    pub objects: Vec<Entry>,
 }
 
 impl Manifest {
-    pub fn new(identity: Identity, mut objects: Vec<Object>) -> Result<Self, String> {
+    pub fn new(identity: Identity, mut objects: Vec<Entry>) -> Result<Self, String> {
         objects.sort();
         let held = Self {
             format: FORMAT,
@@ -125,7 +125,7 @@ impl Marker {
     }
 }
 
-impl Object {
+impl Entry {
     fn validate(&self) -> Result<(), String> {
         Value(&self.path).anchored("depot object path")?;
         Value(&self.sha256).digest("depot object sha256")?;

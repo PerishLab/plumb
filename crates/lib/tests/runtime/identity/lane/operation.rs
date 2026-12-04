@@ -1,4 +1,4 @@
-use plumb::lane::evidence::{Context, Reason, Reference};
+use plumb::lane::evidence::{Frame, Reason, Reference};
 use plumb::lane::operation::{
     Assessment, Authorization, Conditions, Intent, Material, Operation, Outcome, Request, State,
     Writer,
@@ -6,8 +6,8 @@ use plumb::lane::operation::{
 use plumb::lane::{Action, Address, Artifact, Atom, Capabilities, Digest, Name};
 use serde_json::json;
 
-pub(super) fn context() -> Context {
-    Context::new(
+pub(super) fn context() -> Frame {
+    Frame::new(
         Address::new(
             "PerishLab/crest".into(),
             "crest".into(),

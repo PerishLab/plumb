@@ -38,9 +38,9 @@ impl Artifact {
         self.digest
             .as_ref()?
             .strip_prefix("sha256:")
-            .filter(|sha| super::context::hex(sha))?;
+            .filter(|sha| super::carrier::hex(sha))?;
         let (producer, attempt) = self.name.strip_prefix(family)?.split_once('-')?;
-        if !super::context::hex(producer) {
+        if !super::carrier::hex(producer) {
             return None;
         }
         Some(Slot {

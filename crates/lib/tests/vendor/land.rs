@@ -84,7 +84,7 @@ fn git(root: &Path, args: &[&str]) -> Output {
 }
 
 #[test]
-fn onbase() {
+fn base() {
     let repo = Repo::new();
     let refusal = plan(repo.request()).expect_err("main is not landable");
     assert_eq!(refusal.kind, "onbase");
@@ -124,7 +124,7 @@ fn detached() {
 }
 
 #[test]
-fn noupstream() {
+fn local() {
     let repo = Repo::new();
     repo.branch("topic");
     repo.write("topic.md", "work\n");

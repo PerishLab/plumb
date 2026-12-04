@@ -18,7 +18,7 @@ impl Fixture {
         Self { root }
     }
 
-    fn hostkey(&self) -> PathBuf {
+    fn ssh(&self) -> PathBuf {
         self.root.path().join("ssh_host_ed25519_key.pub")
     }
 
@@ -45,7 +45,7 @@ impl Fixture {
             argument,
             file,
             get: &get,
-            hostkey: &self.hostkey(),
+            host: &self.ssh(),
         })
     }
 }
@@ -96,10 +96,7 @@ fn precedence() {
         let (id, source) = expected(argument, environment, filed);
         assert_eq!(kind(&held), source);
         if id.is_empty() {
-            assert_eq!(
-                held.source.path.as_deref(),
-                Some(fixture.hostkey().as_path())
-            );
+            assert_eq!(held.source.path.as_deref(), Some(fixture.ssh().as_path()));
             assert!(held.id.starts_with("ssh-ed25519:SHA256:"));
         } else {
             assert_eq!(held.id, id);
@@ -122,18 +119,15 @@ fn schema() {
     let filed = serde_json::to_value(fixture.run(None, None, Some(&file)).unwrap()).unwrap();
     assert_eq!(filed["source"]["kind"], "configuration");
     assert_eq!(filed["source"]["path"], file.to_str().unwrap());
-    let hostkey = serde_json::to_value(fixture.run(None, None, None).unwrap()).unwrap();
-    assert_eq!(hostkey["source"]["kind"], "ssh-host-key");
-    assert_eq!(
-        hostkey["source"]["path"],
-        fixture.hostkey().to_str().unwrap()
-    );
+    let ssh = serde_json::to_value(fixture.run(None, None, None).unwrap()).unwrap();
+    assert_eq!(ssh["source"]["kind"], "ssh-host-key");
+    assert_eq!(ssh["source"]["path"], fixture.ssh().to_str().unwrap());
 }
 
 #[test]
 fn unread() {
     let fixture = Fixture::new();
-    std::fs::remove_file(fixture.hostkey()).unwrap();
+    std::fs::remove_file(fixture.ssh()).unwrap();
     assert_eq!(fixture.run(Some("a"), None, None).unwrap().id, "a");
     assert_eq!(fixture.run(None, Some("e"), None).unwrap().id, "e");
     fixture.write("instance_id = \"f\"\n");

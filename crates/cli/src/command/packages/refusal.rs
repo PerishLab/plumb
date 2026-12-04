@@ -175,7 +175,7 @@ fn writer() {
 }
 
 #[test]
-fn coldstop() {
+fn halted() {
     for reason in ["label", "orphan", "moved"] {
         let fixture = Fixture::new(json!({}));
         let source = fixture.repository("pub fn answer() -> u8 { 42 }\n");

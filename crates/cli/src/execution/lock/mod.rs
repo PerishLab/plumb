@@ -27,7 +27,8 @@ pub(crate) struct Report {
     execution: String,
     tools: std::collections::BTreeMap<String, plumb::config::Tool>,
     configuration: String,
-    lockfile: String,
+    #[serde(rename = "lockfile")]
+    lock: String,
     compiler: String,
     clippy: String,
     argv: Vec<String>,
@@ -146,7 +147,7 @@ pub(crate) fn resolve(root: &Path, execution: &Execution, scope: Scope) -> Resul
         execution: format!("{:x}", Sha256::digest(execution.evidence()?)),
         tools: execution.tools()?,
         configuration: format!("{:x}", Sha256::digest(config.as_bytes())),
-        lockfile: reference::file(root, "Cargo.lock")?.1,
+        lock: reference::file(root, "Cargo.lock")?.1,
         compiler,
         clippy,
         argv,

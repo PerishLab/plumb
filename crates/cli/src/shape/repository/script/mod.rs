@@ -7,7 +7,7 @@ pub struct Evidence {
     pub exports: Vec<(String, String, String)>,
     pub tests: Vec<(String, String)>,
     pub sources: Vec<String>,
-    pub manager: Option<String>,
+    pub packager: Option<String>,
     pub engines: Option<String>,
     pub pins: Vec<String>,
 }
@@ -26,7 +26,7 @@ pub fn read(
         exports: seat.exports(),
         tests: snapshot.map(|held| seat.tests(held)).unwrap_or_default(),
         sources: snapshot.map(source::read).unwrap_or_default(),
-        manager: manifest
+        packager: manifest
             .as_ref()
             .and_then(|doc| doc.get("packageManager").map(Json::to_string)),
         engines: manifest

@@ -1,4 +1,4 @@
-use crate::windtun::qualification::{Fault, Read};
+use crate::declaration::qualification::{Fault, Read};
 use serde::{Deserialize, Serialize};
 
 use super::wire::Wire;

@@ -52,7 +52,7 @@ impl Graph {
             merged: BTreeMap::new(),
         };
         if let Err(error) = closure.lock(lock) {
-            closure.unknown(error);
+            closure.reject(error);
         }
         for package in &metadata.packages {
             closure.seed(package);
@@ -75,18 +75,18 @@ impl Graph {
                 || closure.versions.len() >= 50000
                 || closure.edges >= 500000
             {
-                closure.unknown("declaration candidate budget exhausted".into());
+                closure.reject("declaration candidate budget exhausted".into());
                 break;
             }
             if !closure.ranges.insert((name.clone(), requirement.clone())) {
                 continue;
             }
             if let Err(error) = closure.expand(reader, &name, &requirement) {
-                closure.unknown(error);
+                closure.reject(error);
             }
         }
         if let Err(error) = reader.confirm() {
-            closure.unknown(error);
+            closure.reject(error);
         }
         if closure.complete {
             let covered = closure
@@ -115,7 +115,7 @@ impl Graph {
 }
 
 impl Closure<'_> {
-    fn unknown(&mut self, message: String) {
+    fn reject(&mut self, message: String) {
         self.complete = false;
         self.graph.unknown.push(message);
     }
@@ -161,7 +161,7 @@ impl Closure<'_> {
                 .locked
                 .contains_key(&(package.name.clone(), package.version.clone()))
             {
-                self.unknown(format!(
+                self.reject(format!(
                     "metadata package has no locked checksum: {}",
                     package.id
                 ));
@@ -243,7 +243,7 @@ impl Closure<'_> {
             if declaration.source.as_deref() == Some(registry::SOURCE) {
                 self.queue.push_back((declaration.name, declaration.req));
             } else {
-                self.unknown(format!(
+                self.reject(format!(
                     "declaration source is not qualified: {:?}",
                     declaration.source
                 ));

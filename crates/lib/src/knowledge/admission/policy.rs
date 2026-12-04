@@ -1,6 +1,6 @@
 use super::{Reference, wire::Wire};
+use crate::declaration::qualification::{Fault, Read};
 use crate::semantics::Source;
-use crate::windtun::qualification::{Fault, Read};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

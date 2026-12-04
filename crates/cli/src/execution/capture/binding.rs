@@ -13,14 +13,14 @@ pub(super) struct Admission {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Context {
+pub(crate) struct Binding {
     pub tool: plumb::config::Tool,
     pub directory: PathBuf,
     pub arguments: Vec<String>,
     environment: BTreeMap<String, String>,
 }
 
-impl Context {
+impl Binding {
     pub(super) fn capture(admission: &Admission, arguments: &[OsString]) -> Result<Self, String> {
         let directory = std::env::current_dir().map_err(|error| error.to_string())?;
         if directory != admission.directory

@@ -39,7 +39,7 @@ impl Fixture {
             "pub fn answer() -> u8 {\n    42\n}\n",
         )
         .unwrap();
-        let errno = if direct { "errno = \"0.3\"\n" } else { "" };
+        let extra = if direct { "errno = \"0.3\"\n" } else { "" };
         let wire = if kept {
             "mio = \"1\"\nwire = { version = \"0\", registry = \"perish\" }\n"
         } else {
@@ -47,7 +47,7 @@ impl Fixture {
         };
         std::fs::write(
             seat.join("Cargo.toml"),
-            format!("[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n{errno}keel = {{ version = \"0\", registry = \"perish\" }}\nring = \"0.17\"\n{wire}"),
+            format!("[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n{extra}keel = {{ version = \"0\", registry = \"perish\" }}\nring = \"0.17\"\n{wire}"),
         )
         .unwrap();
         let base = if kept {
@@ -88,9 +88,9 @@ impl Fixture {
         ] {
             Self::package(&tools.join("third"), (name, version), &deps);
         }
-        for (version, errno) in [("0.1.0", "0.3"), ("0.2.0", "0.3"), ("0.3.0", "0.3.20")] {
+        for (version, extra) in [("0.1.0", "0.3"), ("0.2.0", "0.3"), ("0.3.0", "0.3.20")] {
             let deps =
-                format!("errno = \"{errno}\"\nkeel-gate = {{ version = \"={version}\", {first} }}");
+                format!("errno = \"{extra}\"\nkeel-gate = {{ version = \"={version}\", {first} }}");
             Self::package(&tools.join("first"), ("keel", version), &deps);
             Self::package(&tools.join("first"), ("keel-gate", version), "");
         }
@@ -118,12 +118,12 @@ impl Fixture {
         let mut keel = String::new();
         let mut gate = String::new();
         for version in versions {
-            let errno = if *version == "0.3.0" {
+            let extra = if *version == "0.3.0" {
                 "^0.3.20"
             } else {
                 "^0.3"
             };
-            keel.push_str(&format!("{{\"name\":\"keel\",\"vers\":\"{version}\",\"deps\":[{{\"name\":\"keel-gate\",\"req\":\"={version}\",\"kind\":\"normal\"}},{{\"name\":\"errno\",\"req\":\"{errno}\",\"kind\":\"normal\",\"registry\":\"https://github.com/rust-lang/crates.io-index\"}}]}}\n"));
+            keel.push_str(&format!("{{\"name\":\"keel\",\"vers\":\"{version}\",\"deps\":[{{\"name\":\"keel-gate\",\"req\":\"={version}\",\"kind\":\"normal\"}},{{\"name\":\"errno\",\"req\":\"{extra}\",\"kind\":\"normal\",\"registry\":\"https://github.com/rust-lang/crates.io-index\"}}]}}\n"));
             gate.push_str(&format!(
                 "{{\"name\":\"keel-gate\",\"vers\":\"{version}\",\"deps\":[]}}\n"
             ));

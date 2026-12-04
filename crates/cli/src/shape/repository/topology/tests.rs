@@ -171,7 +171,7 @@ fn branches() {
 }
 
 #[test]
-fn selftest() {
+fn cycle() {
     let mut fixture = Fixture::new();
     fixture.package("self", "plumb", None);
     fixture.edge("self", "self", Some("dev"));

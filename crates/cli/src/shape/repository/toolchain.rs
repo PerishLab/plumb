@@ -35,12 +35,12 @@ fn reported(root: &Path, tool: &str) -> Result<String, String> {
     let text = String::from_utf8_lossy(&output.stdout);
     text.split_whitespace()
         .map(|word| word.trim_start_matches('v'))
-        .find(|word| version(word))
+        .find(|word| dotted(word))
         .map(str::to_string)
         .ok_or_else(|| format!("printed {:?}", text.trim()))
 }
 
-fn version(word: &str) -> bool {
+fn dotted(word: &str) -> bool {
     let parts = word.split('.').collect::<Vec<_>>();
     parts.len() == 3
         && parts
