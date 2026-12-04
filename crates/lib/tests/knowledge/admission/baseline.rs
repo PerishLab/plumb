@@ -4,8 +4,8 @@ use super::{
     fixture::{COMMENT, Fixture},
     producer, runtime,
 };
+use plumb::declaration::qualification::State;
 use plumb::semantics::admission::{Inspector, Record, Reference, World};
-use plumb::windtun::qualification::State;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 

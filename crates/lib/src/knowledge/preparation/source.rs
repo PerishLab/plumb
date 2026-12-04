@@ -1,6 +1,6 @@
 use super::super::{Point, World, wire::Wire};
 use super::tree::Tree;
-use crate::windtun::qualification::Fault;
+use crate::declaration::qualification::Fault;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use flate2::bufread::GzDecoder;
 use serde::{Deserialize, Serialize};
@@ -107,7 +107,7 @@ impl Payload {
             decoder.into_inner().position() == compressed.len() as u64,
             "effective source compression has trailing or concatenated data",
         )?;
-        let value: crate::windtun::qualification::unique::Unique = serde_json::from_slice(&raw)
+        let value: crate::declaration::qualification::unique::Unique = serde_json::from_slice(&raw)
             .map_err(|_| Fault::refused("invalid or duplicate effective source inventory"))?;
         serde_json::from_value(value.0)
             .map_err(|_| Fault::refused("invalid effective source inventory"))

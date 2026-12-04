@@ -20,7 +20,7 @@ fn depot() -> (String, String, String) {
             },
             kind: plumb::depot::v3::Kind::Skill,
         },
-        vec![plumb::depot::v3::Object {
+        vec![plumb::depot::v3::Entry {
             path: "SKILL.md".into(),
             sha256: plumb::depot::sha(b"# fixture\n"),
             size: 10,

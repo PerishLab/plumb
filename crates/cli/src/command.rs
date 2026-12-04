@@ -119,7 +119,7 @@ pub(crate) fn execute(command: Command) -> i32 {
         Command::Configuration { deed } => crate::consumption::configuration::run(deed),
         Command::Layout { target } => render::Seat::new(PathBuf::from(target.root)).layout(),
         Command::Metadata { key, json } => crate::consumption::metadata::run(key, json),
-        Command::Windtun { deed } => crate::consumption::windtun::run(deed),
+        Command::Windtun { deed } => crate::consumption::qualify::run(deed),
         Command::Lock { deed } => crate::consumption::lock::run(deed),
         Command::Cookbook { entry, json } => cookbook::run(entry, json),
         Command::Affirm { target, write } => {

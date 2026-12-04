@@ -195,7 +195,7 @@ fn parent() {
     linked();
     absent();
     refused();
-    helper();
+    carry();
 }
 
 fn linked() {
@@ -239,7 +239,7 @@ fn refused() {
     assert!(observation::view().is_none());
 }
 
-fn helper() {
+fn carry() {
     isolate();
     let home = Home::new();
     let run = home.start("doctor");

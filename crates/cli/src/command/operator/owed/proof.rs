@@ -263,7 +263,7 @@ fn advice(spec: Spec, home: &Path, owned: bool) -> String {
 }
 
 #[test]
-fn manager() {
+fn upgrade() {
     let home = tempfile::tempdir().expect("home");
     let spec = skilled(true);
     let seen = advice(spec.clone(), home.path(), true);

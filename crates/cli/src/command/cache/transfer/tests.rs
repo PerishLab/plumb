@@ -238,7 +238,7 @@ fn compiler() {
     let home = root.path().join("home");
     std::fs::create_dir_all(home.join("cache/compiler")).unwrap();
     std::fs::write(home.join("cache/compiler/entry"), "compiled").unwrap();
-    let context = crate::command::cache::transport::Context {
+    let context = crate::command::cache::transport::Carrier {
         image: format!("sha256:{}", "a".repeat(64)),
     };
     let parcel = root.path().join("slot/material.tar.zst");

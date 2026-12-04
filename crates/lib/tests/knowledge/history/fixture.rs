@@ -230,7 +230,7 @@ impl Inputs {
         self.issue(&mut transition);
     }
 
-    pub fn present(&mut self) {
+    pub fn place(&mut self) {
         let record = Record::parse(&self.fixture.values[&self.reference.url]).unwrap();
         let Record::Transition(transition) = record else {
             panic!("transition")

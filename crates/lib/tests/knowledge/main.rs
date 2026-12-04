@@ -9,4 +9,4 @@ mod admission;
 mod collection;
 
 #[cfg(feature = "windtun")]
-mod windtun;
+mod declaration;

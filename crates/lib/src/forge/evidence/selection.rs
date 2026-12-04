@@ -1,5 +1,5 @@
 use super::super::{Address, Artifact};
-use super::Context;
+use super::Frame;
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -42,12 +42,12 @@ pub struct Selection(Parts);
 #[serde(deny_unknown_fields)]
 struct Parts {
     policy: Policy,
-    context: Context,
+    context: Frame,
     observation: Observation,
 }
 
 impl Selection {
-    pub fn new(context: Context, observation: Observation) -> Result<Self, String> {
+    pub fn new(context: Frame, observation: Observation) -> Result<Self, String> {
         checked(Parts {
             policy: Policy::Exact,
             context,
@@ -59,7 +59,7 @@ impl Selection {
         self.0.policy
     }
 
-    pub fn context(&self) -> &Context {
+    pub fn context(&self) -> &Frame {
         &self.0.context
     }
 

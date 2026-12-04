@@ -206,7 +206,7 @@ fn publication(previous: Option<&str>, head: &str, base: &str, tree: &str) -> Va
 
 #[test]
 fn qualification() {
-    if !isolated("supersession::qualification") {
+    if !isolated("successor::qualification") {
         return;
     }
     let trial = Trial::new();

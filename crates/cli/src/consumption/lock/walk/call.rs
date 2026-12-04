@@ -62,7 +62,7 @@ impl Walker<'_> {
             span: func.span(),
             at,
             receiver: call.args.first(),
-            args: call.args.iter().collect(),
+            values: call.args.iter().collect(),
             name: path.rsplit("::").next().unwrap_or_default().to_string(),
         };
         if path.starts_with("radicula_lock::") {
@@ -172,12 +172,12 @@ impl Walker<'_> {
             "scoped" => Some("scoped"),
             _ => None,
         };
-        let freestanding = shape
+        let isolated = shape
             .0
             .path()
             .is_some_and(|parent| parent == "radicula_lock");
-        let lock = if freestanding { &Form::Opaque } else { shape.0 };
-        let receiver = if freestanding || site.receiver.is_some() {
+        let lock = if isolated { &Form::Opaque } else { shape.0 };
+        let receiver = if isolated || site.receiver.is_some() {
             shape.1
         } else {
             shape.0
@@ -188,7 +188,7 @@ impl Walker<'_> {
             detail("radicula", lifecycle, call, hold),
         );
         if *lifecycle == "gate" && name == "gate" {
-            let key = site.args.first().map(|arg| self.text(arg.span()));
+            let key = site.values.first().map(|arg| self.text(arg.span()));
             if let Some(index) = index {
                 self.harvest.findings[index].domain.key = key;
             }

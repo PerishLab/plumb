@@ -1,4 +1,4 @@
-use super::{Context, Session, record::Hint};
+use super::{Carrier, Session, record::Hint};
 use crate::command::guard::precommit::cargo::Lease;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -107,7 +107,7 @@ fn fresh() {
         return;
     }
     let repo = Repository::new();
-    let context = Context {
+    let context = Carrier {
         image: format!("sha256:{}", "a".repeat(64)),
     };
     let lease = Lease::new(repo.root()).unwrap();
@@ -148,7 +148,7 @@ fn failure() {
         return;
     }
     let repo = Repository::new();
-    let context = Context {
+    let context = Carrier {
         image: format!("sha256:{}", "b".repeat(64)),
     };
     let lease = Lease::new(repo.root()).unwrap();
@@ -196,7 +196,7 @@ fn damaged() {
         return;
     }
     let repo = Repository::new();
-    let context = Context {
+    let context = Carrier {
         image: format!("sha256:{}", "c".repeat(64)),
     };
     let lease = Lease::new(repo.root()).unwrap();
@@ -226,7 +226,7 @@ fn worlds() {
         return;
     }
     let repo = Repository::new();
-    let context = Context {
+    let context = Carrier {
         image: format!("sha256:{}", "d".repeat(64)),
     };
     let lease = Lease::new(repo.root()).unwrap();
@@ -241,7 +241,7 @@ fn worlds() {
     let output = repo.pass(&lease);
     assert!(String::from_utf8_lossy(&output.stderr).contains("Checking probe"));
     next.seal().unwrap();
-    let changed = Context {
+    let changed = Carrier {
         image: format!("sha256:{}", "e".repeat(64)),
     };
     let _next = Session::begin(repo.root(), &lease, "changed-options-or-tools", &changed)
@@ -263,7 +263,7 @@ fn features() {
         "src/lib.rs",
         "#[cfg(feature = \"enabled\")]\npub fn original() -> u8 { 1 }\n",
     );
-    let context = Context {
+    let context = Carrier {
         image: format!("sha256:{}", "f".repeat(64)),
     };
     let lease = Lease::new(repo.root()).unwrap();

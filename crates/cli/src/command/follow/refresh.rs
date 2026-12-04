@@ -194,7 +194,7 @@ mod tests {
         use super::*;
 
         #[test]
-        fn lockfile() {
+        fn cargo() {
             let (root, base) = repository("[identity]\nns = \"probe\"\n");
             std::fs::write(
                 root.path().join("Cargo.lock"),

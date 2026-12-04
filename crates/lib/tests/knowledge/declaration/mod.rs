@@ -8,7 +8,7 @@ mod refused;
 mod service;
 mod world;
 
-use plumb::windtun::qualification::{Inspector, State};
+use plumb::declaration::qualification::{Inspector, State};
 use world::Fixture;
 
 #[test]

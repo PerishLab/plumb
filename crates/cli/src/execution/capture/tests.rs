@@ -89,7 +89,7 @@ fn descriptors() {
         ("LISTEN_FDS", "2"),
         ("invalid-key", "value"),
     ] {
-        let context: Context = serde_json::from_value(serde_json::json!({
+        let context: Binding = serde_json::from_value(serde_json::json!({
             "tool":tool,"directory":std::env::current_dir().unwrap(),
             "arguments":[],"environment":{key:value}
         }))

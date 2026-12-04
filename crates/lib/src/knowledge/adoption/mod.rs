@@ -7,8 +7,8 @@ use super::{
     Adoption, Definition, Inspector, Origin, Record, Reference, Review, World, policy, producer,
     wire::Wire,
 };
+use crate::declaration::qualification::{Fault, Read, State};
 use crate::semantics::collection::{Collector, Report};
-use crate::windtun::qualification::{Fault, Read, State};
 use serde::Serialize;
 use serde_json::Value;
 

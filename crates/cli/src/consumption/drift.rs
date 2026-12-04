@@ -121,7 +121,7 @@ mod tests {
         let mut objects = Vec::new();
         for (path, body) in entries {
             let bytes = body.as_bytes().to_vec();
-            objects.push(v3::Object {
+            objects.push(v3::Entry {
                 path: (*path).to_string(),
                 sha256: plumb::depot::sha(&bytes),
                 size: bytes.len() as u64,
@@ -270,7 +270,7 @@ mod tests {
                 },
                 kind: v3::Kind::Configuration,
             },
-            vec![v3::Object {
+            vec![v3::Entry {
                 path: "rules/catalog.toml".into(),
                 sha256: plumb::depot::sha(b"a = 1\n"),
                 size: 6,

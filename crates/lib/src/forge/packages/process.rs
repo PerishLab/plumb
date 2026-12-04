@@ -222,7 +222,7 @@ mod tests {
     }
 
     #[test]
-    fn userconfig() {
+    fn npmrc() {
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("npmrc");
         std::fs::write(&path, "@perishlab:registry=https://npm.pkg.github.com/\n//npm.pkg.github.com/:_authToken=SYNTHETIC_ONLY_SAFE\n").unwrap();

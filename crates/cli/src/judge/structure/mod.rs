@@ -25,7 +25,7 @@ impl Structure<'_> {
         found.extend(collaboration::judge(&held.layout));
         if let Some(why) = &held.seal {
             found.push(blind(&rule::ECTROPY_POLICY_PRESENT, why.clone()));
-        } else if held.runseal && !held.laws {
+        } else if held.custody && !held.laws {
             found.push(wrong(&rule::ECTROPY_POLICY_PRESENT, "no ectropy.toml"));
         }
         if let Some(name) = &held.mint {
@@ -73,7 +73,7 @@ impl Structure<'_> {
         if let Err(why) = &held.qualification {
             found.push(wrong(&rule::STATIC, why));
         }
-        if let Some(Err(why)) = &held.windtun {
+        if let Some(Err(why)) = &held.declared {
             found.push(wrong(&rule::WINDTUN, why));
         }
         self.matched(&mut found);

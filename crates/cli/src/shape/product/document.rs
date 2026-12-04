@@ -1,7 +1,7 @@
 use serde_json::Value;
 use std::collections::BTreeSet;
 
-struct Object {
+struct Map {
     keys: BTreeSet<String>,
     key: bool,
 }
@@ -9,7 +9,7 @@ struct Object {
 struct Reader<'a> {
     text: &'a str,
     index: usize,
-    frames: Vec<Option<Object>>,
+    frames: Vec<Option<Map>>,
 }
 
 pub(super) fn read(bytes: &[u8], comments: bool) -> Result<Value, String> {
@@ -36,7 +36,7 @@ impl Reader<'_> {
     fn judge(&mut self) -> Result<(), String> {
         while let Some(byte) = self.text.as_bytes().get(self.index).copied() {
             match byte {
-                b'{' => self.frames.push(Some(Object {
+                b'{' => self.frames.push(Some(Map {
                     keys: BTreeSet::new(),
                     key: true,
                 })),

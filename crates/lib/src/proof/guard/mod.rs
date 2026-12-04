@@ -9,8 +9,8 @@ pub mod landing;
 pub(crate) mod running;
 #[path = "integration/runtime.rs"]
 mod runtime;
-pub mod seatrial;
 mod store;
+pub mod suite;
 #[cfg(test)]
 mod tests;
 mod transit;

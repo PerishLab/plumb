@@ -32,11 +32,11 @@ pub(super) struct Request {
 
 #[derive(Deserialize)]
 struct Commit {
-    tree: Object,
+    tree: Blob,
 }
 
 #[derive(Deserialize)]
-struct Object {
+struct Blob {
     sha: String,
 }
 

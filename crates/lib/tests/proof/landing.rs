@@ -1,5 +1,5 @@
 use plumb::guard::Verified;
-use plumb::landing::{Preparation, Ready, Refusal, Request};
+use plumb::landing::{Preparation, Prepared, Refusal, Request};
 use std::path::Path;
 
 fn prepare(root: &Path, verified: Verified) -> Result<Preparation, Refusal> {
@@ -13,7 +13,11 @@ fn prepare(root: &Path, verified: Verified) -> Result<Preparation, Refusal> {
     .prepare(verified)
 }
 
-fn revalidate(root: &Path, expected: &Preparation, verified: Verified) -> Result<Ready, Refusal> {
+fn revalidate(
+    root: &Path,
+    expected: &Preparation,
+    verified: Verified,
+) -> Result<Prepared, Refusal> {
     Request {
         root,
         base: "main",

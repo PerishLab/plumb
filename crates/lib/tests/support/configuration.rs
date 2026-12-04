@@ -205,7 +205,7 @@ fn rejected() {
             },
             kind: v3::Kind::Configuration,
         };
-        let object = v3::Object {
+        let object = v3::Entry {
             path: "rules/a.toml".into(),
             sha256: sha(b"a = 1\n"),
             size: 6,
@@ -233,7 +233,7 @@ fn rejected() {
             },
             kind: v3::Kind::Configuration,
         };
-        let object = v3::Object {
+        let object = v3::Entry {
             path: bad.into(),
             sha256: sha(b"a = 1\n"),
             size: 6,

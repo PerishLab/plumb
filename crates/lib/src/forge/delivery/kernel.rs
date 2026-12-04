@@ -78,7 +78,7 @@ pub struct Request<'a> {
     pub pull: &'a Narrative,
 }
 
-pub struct Ready(landing::Ready);
+pub struct Prepared(landing::Prepared);
 
 #[derive(Eq, PartialEq)]
 struct Contract<'a> {
@@ -130,7 +130,7 @@ pub fn revalidate(
     request: Request<'_>,
     plan: &Plan,
     authority: &Authority,
-) -> Result<Ready, Refusal> {
+) -> Result<Prepared, Refusal> {
     if plan.schema != SCHEMA {
         return Err(refuse(
             "plan",
@@ -162,7 +162,7 @@ pub fn revalidate(
         body: &request.pull.body,
     }
     .revalidate(&prepared, verified)
-    .map(Ready)
+    .map(Prepared)
 }
 
 pub fn read(path: &Path) -> Result<Plan, Refusal> {
@@ -176,7 +176,7 @@ pub fn read(path: &Path) -> Result<Plan, Refusal> {
         .map_err(|error| refuse("plan", format!("cannot parse delivery plan: {error}")))
 }
 
-impl Ready {
+impl Prepared {
     pub fn preparation(&self) -> &Preparation {
         self.0.preparation()
     }

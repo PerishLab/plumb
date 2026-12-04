@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 fn unissued() {
     let mut held = Inputs::new();
     held.append("v0.138.1", Decision::Same);
-    held.present();
+    held.place();
     let Record::Transition(record) =
         Record::parse(&held.fixture.values[&held.reference.url]).unwrap()
     else {
@@ -38,7 +38,7 @@ fn unissued() {
 fn freshness() {
     let mut held = Inputs::new();
     held.append("v0.138.1", Decision::Same);
-    held.present();
+    held.place();
     let Record::Transition(record) =
         Record::parse(&held.fixture.values[&held.reference.url]).unwrap()
     else {
@@ -63,7 +63,7 @@ fn freshness() {
 fn discovery() {
     let mut held = Inputs::new();
     held.append("v0.138.1", Decision::Same);
-    held.present();
+    held.place();
     let Record::Transition(mut record) =
         Record::parse(&held.fixture.values[&held.reference.url]).unwrap()
     else {
@@ -85,7 +85,7 @@ fn discovery() {
 fn coverage() {
     let mut held = Inputs::new();
     held.append("v0.138.1", Decision::Same);
-    held.present();
+    held.place();
     let Record::Transition(record) =
         Record::parse(&held.fixture.values[&held.reference.url]).unwrap()
     else {
@@ -93,6 +93,9 @@ fn coverage() {
     };
     held.fixture.edit("https://api.github.com/repos/PerishLab/plumb/tags?per_page=100&page=1", |tags| tags.as_array_mut().unwrap().push(json!({"name":"v0.139.0-rc.1","commit":{"sha":"a".repeat(40),"url":format!("https://api.github.com/repos/PerishLab/plumb/commits/{}","a".repeat(40))}})));
     let fault = held.inspector().transition(&record, "plumb").unwrap_err();
-    assert_eq!(fault.state, plumb::windtun::qualification::State::Unknown);
+    assert_eq!(
+        fault.state,
+        plumb::declaration::qualification::State::Unknown
+    );
     assert!(fault.reason.contains("cover current tag inventory"));
 }

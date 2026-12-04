@@ -210,7 +210,7 @@ fn allowed(channel: &str) -> bool {
 mod tests {
     use super::*;
     use crate::depot::sha;
-    use crate::depot::v3::{Identity, Marker, Object, Publication};
+    use crate::depot::v3::{Entry, Identity, Marker, Publication};
 
     fn fixture(source: &str) -> (Manifest, Pointer, Pinned) {
         let manifest = Manifest::new(
@@ -224,7 +224,7 @@ mod tests {
                 },
                 kind: Kind::Configuration,
             },
-            vec![Object {
+            vec![Entry {
                 path: "rules/catalog.toml".into(),
                 sha256: sha(b"answer = 42\n"),
                 size: 12,

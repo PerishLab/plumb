@@ -56,7 +56,7 @@ impl Repository {
             "integration.head",
             "cannot resolve HEAD",
         )?;
-        let headtree = self.required(
+        let work = self.required(
             &["rev-parse", "--verify", "HEAD^{tree}"],
             "integration.head",
             "cannot resolve HEAD tree",
@@ -96,7 +96,7 @@ impl Repository {
                 common,
                 branch,
                 head: head.clone(),
-                tree: headtree,
+                tree: work,
                 clean,
                 upstream,
                 tracked,

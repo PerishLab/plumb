@@ -1,6 +1,6 @@
 use super::fixture::{Fixture, WHARF};
+use plumb::declaration::qualification::{Fault, Read, State};
 use plumb::semantics::admission::{Inspector, Record, Reference};
-use plumb::windtun::qualification::{Fault, Read, State};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::cell::Cell;

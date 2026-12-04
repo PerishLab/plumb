@@ -1,4 +1,4 @@
-use plumb::lane::evidence::{Context, Observation, Policy, Reason, Record, Reference, Selection};
+use plumb::lane::evidence::{Frame, Observation, Policy, Reason, Record, Reference, Selection};
 use plumb::lane::{Address, Atom, Digest, Name};
 use serde_json::{Value, json};
 
@@ -11,8 +11,8 @@ fn address(lane: &str) -> Address {
     .unwrap()
 }
 
-fn context() -> Context {
-    Context::new(
+fn context() -> Frame {
+    Frame::new(
         address("design"),
         Digest::read(&"b".repeat(64)).unwrap(),
         1,
@@ -199,7 +199,7 @@ fn validation() {
         assert!(serde_json::from_value::<Record>(held).is_err(), "{path}");
     }
     assert!(
-        Context::new(
+        Frame::new(
             address("preview"),
             Digest::read(&"a".repeat(64)).unwrap(),
             0,

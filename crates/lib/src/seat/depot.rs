@@ -44,7 +44,7 @@ impl Rules {
         files.sort_by(|left, right| left.0.cmp(&right.0));
         let objects = files
             .iter()
-            .map(|(path, body)| v3::Object {
+            .map(|(path, body)| v3::Entry {
                 path: path.clone(),
                 sha256: sha(body),
                 size: body.len() as u64,

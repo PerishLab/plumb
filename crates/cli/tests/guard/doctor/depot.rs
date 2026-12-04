@@ -218,7 +218,7 @@ fn configured() {
     bodies.insert("rules/probe.txt".into(), b"configured\n".to_vec());
     let objects = bodies
         .iter()
-        .map(|(path, body)| v3::Object {
+        .map(|(path, body)| v3::Entry {
             path: path.clone(),
             sha256: sha(body),
             size: body.len() as u64,

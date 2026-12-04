@@ -141,7 +141,7 @@ fn manifest(body: &[u8]) -> v3::Manifest {
             },
             kind: v3::Kind::Skill,
         },
-        vec![v3::Object {
+        vec![v3::Entry {
             path: "SKILL.md".into(),
             sha256: sha(body),
             size: body.len() as u64,

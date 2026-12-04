@@ -74,10 +74,10 @@ pub(super) fn payload(plan: &Plan) -> Result<String, String> {
 
 fn submission(error: runseal::github::Error) -> String {
     use runseal::github::Outcome;
-    let followup = if error.outcome == Outcome::Unknown {
+    let guidance = if error.outcome == Outcome::Unknown {
         "Wharf dispatch acknowledgment unverified; operation outcome unknown; do not retry, replay or repair"
     } else {
         "Wharf did not accept the dispatch"
     };
-    format!("{followup}; {}", diagnostic(error))
+    format!("{guidance}; {}", diagnostic(error))
 }

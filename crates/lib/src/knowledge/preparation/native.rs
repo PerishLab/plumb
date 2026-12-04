@@ -1,6 +1,6 @@
 use super::super::{Authority, Inspector, Native, Reference, World, policy, producer, wire::Wire};
 use super::Payload;
-use crate::windtun::qualification::{Fault, Read};
+use crate::declaration::qualification::{Fault, Read};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 

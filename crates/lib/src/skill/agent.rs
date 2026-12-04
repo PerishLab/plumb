@@ -39,7 +39,7 @@ fn spots(home: &Path) -> Vec<Spot> {
     let codex = home.join(".codex");
     let grok = home.join(".grok");
     let shared = home.join(".agents").join("skills");
-    let opencode = home.join(".config").join("opencode");
+    let studio = home.join(".config").join("opencode");
     let gemini = home.join(".gemini");
     vec![
         Spot {
@@ -64,8 +64,8 @@ fn spots(home: &Path) -> Vec<Spot> {
         },
         Spot {
             agent: "opencode",
-            skills: opencode.join("skills"),
-            presence: opencode,
+            skills: studio.join("skills"),
+            presence: studio,
         },
         Spot {
             agent: "agy",

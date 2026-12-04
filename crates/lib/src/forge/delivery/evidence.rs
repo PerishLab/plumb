@@ -1,4 +1,4 @@
-use super::{Context, refuse, squash};
+use super::{Scope, refuse, squash};
 use crate::landing::Refusal;
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
@@ -16,7 +16,7 @@ pub struct Evidence {
 }
 
 impl Evidence {
-    pub(super) fn matches(&self, context: &Context<'_>) -> Result<(), Refusal> {
+    pub(super) fn matches(&self, context: &Scope<'_>) -> Result<(), Refusal> {
         self.validate()?;
         if self.source != context.source || self.tree != context.tree {
             return Err(refuse(

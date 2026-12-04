@@ -1,5 +1,5 @@
 use super::*;
-use plumb::windtun::qualification::{Fault, Read, State};
+use plumb::declaration::qualification::{Fault, Read, State};
 use std::cell::Cell;
 
 #[test]

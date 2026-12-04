@@ -1,4 +1,4 @@
-use crate::windtun::qualification::{Fault, Read};
+use crate::declaration::qualification::{Fault, Read};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -46,8 +46,9 @@ impl Wire {
             !raw.is_empty() && raw.len() <= Self::LIMIT,
             "semantic document exceeds bounds",
         )?;
-        let held: crate::windtun::qualification::unique::Unique = serde_json::from_slice(raw)
-            .map_err(|_| Fault::refused("invalid or duplicate semantic document"))?;
+        let held: crate::declaration::qualification::unique::Unique =
+            serde_json::from_slice(raw)
+                .map_err(|_| Fault::refused("invalid or duplicate semantic document"))?;
         serde_json::from_value(held.0).map_err(|_| Fault::refused("invalid semantic document"))
     }
 

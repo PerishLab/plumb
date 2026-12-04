@@ -28,11 +28,11 @@ pub(super) fn read(root: &Path) -> Production {
     let files = chart::templates(root);
     let api = files
         .iter()
-        .any(|(_, text)| Manifest(text).workload() && Manifest(text).role("api"));
+        .any(|(_, text)| Manifest(text).workload() && Manifest(text).named("api"));
     let role = placed
         || files
             .iter()
-            .any(|(_, text)| Manifest(text).workload() && Manifest(text).role("web"));
+            .any(|(_, text)| Manifest(text).workload() && Manifest(text).named("web"));
     let ingress = files.iter().any(|(_, text)| {
         Manifest(text).ingress("/api", "api") && (placed || Manifest(text).ingress("/", "web"))
     });
@@ -117,7 +117,7 @@ impl Manifest<'_> {
         self.0.contains("kind: Deployment") || self.0.contains("kind: StatefulSet")
     }
 
-    fn role(&self, name: &str) -> bool {
+    fn named(&self, name: &str) -> bool {
         self.0.contains(&format!("-{name}")) || self.0.contains(&format!("name: {name}"))
     }
 
@@ -139,7 +139,7 @@ impl Manifest<'_> {
                 .iter()
                 .position(|line| route(line).is_some())
                 .map_or(lines.len(), |offset| index + 1 + offset);
-            Manifest(&lines[index..end].join("\n")).role(target)
+            Manifest(&lines[index..end].join("\n")).named(target)
         })
     }
 }

@@ -99,9 +99,9 @@ pub(crate) struct Control {
 
 impl Control {
     pub(crate) fn snapshot() -> Option<Self> {
-        let manager = managed()?;
+        let ledger = managed()?;
         let running = plumb::version!("PLUMB");
-        let state = std::fs::read_to_string(&manager).ok()?;
+        let state = std::fs::read_to_string(&ledger).ok()?;
         let field = |name: &str| {
             state
                 .lines()

@@ -13,7 +13,7 @@ fn manifest() -> v3::Manifest {
             },
             kind: v3::Kind::Configuration,
         },
-        vec![v3::Object {
+        vec![v3::Entry {
             path: "rules/probe.toml".to_string(),
             sha256: sha(bytes),
             size: bytes.len() as u64,

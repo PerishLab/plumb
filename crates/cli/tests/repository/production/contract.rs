@@ -190,7 +190,7 @@ fn fsgroup() {
 }
 
 #[test]
-fn helpers() {
+fn partials() {
     let root = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(root.path().join("charts/specimen/templates")).unwrap();
     write(root.path(), "plumb.toml", "[identity]\nns = \"specimen\"\n");
@@ -224,7 +224,7 @@ fn helpers() {
 }
 
 #[test]
-fn pullsecrets() {
+fn secrets() {
     let root = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(root.path().join("charts/specimen/templates")).unwrap();
     write(

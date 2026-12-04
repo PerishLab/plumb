@@ -1,4 +1,4 @@
-use crate::windtun::qualification::{Fault, Read};
+use crate::declaration::qualification::{Fault, Read};
 use sha2::{Digest, Sha256};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]

@@ -91,7 +91,7 @@ impl Dispatch {
     }
 
     pub fn matches(&self, request: &Request) -> Result<(), String> {
-        let context = super::evidence::Context::new(
+        let context = super::evidence::Frame::new(
             self.target().clone(),
             self.request().clone(),
             self.revision(),

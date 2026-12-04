@@ -1,5 +1,5 @@
 use super::File;
-use crate::windtun::qualification::Fault;
+use crate::declaration::qualification::Fault;
 use sha1::{Digest, Sha1};
 use std::collections::{BTreeMap, BTreeSet};
 

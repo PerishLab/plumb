@@ -4,12 +4,12 @@ use super::{
     producer,
     source::Inputs,
 };
+use plumb::declaration::qualification::State;
 use plumb::seat::depot::v3::Pointer;
 use plumb::semantics::admission::{
     Binding, Comparison, Inspector, Native, Preparation, Record, Reference,
 };
 use plumb::semantics::{Baseline, Decision, Release, Request};
-use plumb::windtun::qualification::State;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 

@@ -4,7 +4,7 @@ use super::{
     origin,
 };
 use crate::catalog::rules::release as law;
-use plumb::windtun::qualification::{Read, Remote};
+use plumb::declaration::qualification::{Read, Remote};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy)]

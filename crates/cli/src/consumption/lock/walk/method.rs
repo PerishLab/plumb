@@ -52,7 +52,7 @@ pub struct Site<'s> {
     pub span: Span,
     pub at: usize,
     pub receiver: Option<&'s syn::Expr>,
-    pub args: Vec<&'s syn::Expr>,
+    pub values: Vec<&'s syn::Expr>,
     pub name: String,
 }
 
@@ -80,7 +80,7 @@ impl Walker<'_> {
             span: call.method.span(),
             at,
             receiver: Some(&call.receiver),
-            args: call.args.iter().collect(),
+            values: call.args.iter().collect(),
             name: name.clone(),
         };
         for form in receiver.chain() {

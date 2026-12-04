@@ -39,7 +39,8 @@ pub enum Kind {
     Skill,
     Scene,
     Worker,
-    Manager,
+    #[serde(rename = "manager")]
+    Steward,
 }
 
 impl Kind {
@@ -50,7 +51,7 @@ impl Kind {
             Self::Skill => "skill",
             Self::Scene => "scene",
             Self::Worker => "worker",
-            Self::Manager => "manager",
+            Self::Steward => "manager",
         }
     }
 
@@ -61,7 +62,7 @@ impl Kind {
             Self::Skill => "skills",
             Self::Scene => "scenes",
             Self::Worker => "workers",
-            Self::Manager => "managers",
+            Self::Steward => "managers",
         }
     }
 }
@@ -89,7 +90,7 @@ pub struct Identity {
 
 #[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct Object {
+pub struct Entry {
     pub path: String,
     pub sha256: String,
     pub size: u64,

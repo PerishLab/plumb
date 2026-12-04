@@ -3,7 +3,7 @@ use super::{
     material::Codec,
     world::{Fixture, GH},
 };
-use plumb::windtun::qualification::{Inspector, State};
+use plumb::declaration::qualification::{Inspector, State};
 use serde_json::json;
 
 #[test]

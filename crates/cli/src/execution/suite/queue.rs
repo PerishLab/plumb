@@ -16,7 +16,7 @@ pub(super) struct Queue {
 }
 
 impl Queue {
-    fn capacity(&self, next: usize, active: usize, available: usize) -> bool {
+    fn admits(&self, next: usize, active: usize, available: usize) -> bool {
         self.schedule.order.get(next).is_some_and(|index| {
             active < self.schedule.slots && self.schedule.grants[*index] <= available
         })
@@ -43,7 +43,7 @@ impl Queue {
                     active -= 1;
                 }
                 if !failed
-                    && self.capacity(next, active, available)
+                    && self.admits(next, active, available)
                     && super::super::signal::received().is_none()
                 {
                     let index = self.schedule.order[next];

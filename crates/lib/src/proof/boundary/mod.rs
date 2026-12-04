@@ -24,7 +24,8 @@ pub struct Report {
     pub changed: Vec<String>,
     pub outside: Vec<String>,
     pub clean: bool,
-    pub ok: bool,
+    #[serde(rename = "ok")]
+    pub pass: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
@@ -71,7 +72,7 @@ pub fn check(request: Request<'_>) -> Result<Report, Refusal> {
         write: claim.0,
         changed,
         clean: true,
-        ok: outside.is_empty(),
+        pass: outside.is_empty(),
         outside,
     })
 }

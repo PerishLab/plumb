@@ -1,6 +1,6 @@
 use super::parcel::{Parcel, Plan, Receipt, Snapshot};
 use super::transport::{
-    Context, MARKER,
+    Carrier, MARKER,
     record::Hint,
     target::{NAMES, Target},
 };
@@ -16,7 +16,7 @@ pub(super) enum Action {
 pub(super) struct Transfer<'a> {
     pub root: &'a Path,
     pub home: &'a Path,
-    pub context: Option<&'a Context>,
+    pub context: Option<&'a Carrier>,
     pub parcel: &'a Path,
     pub family: &'a str,
     pub identity: &'a str,

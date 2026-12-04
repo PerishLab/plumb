@@ -45,7 +45,7 @@ pub struct Guard {
 }
 
 #[derive(Debug)]
-pub struct Ready(Preparation);
+pub struct Prepared(Preparation);
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct Refusal {
@@ -75,7 +75,11 @@ impl Request<'_> {
             .map(Inspection)
     }
 
-    pub fn revalidate(self, expected: &Preparation, verified: Verified) -> Result<Ready, Refusal> {
+    pub fn revalidate(
+        self,
+        expected: &Preparation,
+        verified: Verified,
+    ) -> Result<Prepared, Refusal> {
         let current = self.inspect()?.prepare(verified)?;
         if &current != expected {
             return Err(refuse(
@@ -83,7 +87,7 @@ impl Request<'_> {
                 "landing preparation no longer matches its repository, topology, narrative, candidate, or Guard authority",
             ));
         }
-        Ok(Ready(current))
+        Ok(Prepared(current))
     }
 }
 
@@ -117,7 +121,7 @@ impl Inspection {
     }
 }
 
-impl Ready {
+impl Prepared {
     pub fn preparation(&self) -> &Preparation {
         &self.0
     }

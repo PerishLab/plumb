@@ -1,5 +1,5 @@
 use super::{material::Codec, world::Fixture};
-use plumb::windtun::qualification::{Inspector, Report, State};
+use plumb::declaration::qualification::{Inspector, Report, State};
 use serde_json::{Value, json};
 
 const URL: &str = "https://releases.keel.perish.uk/v1/releases/rc/v1.0.0-rc.1/distribution.json";

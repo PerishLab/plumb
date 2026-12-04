@@ -27,7 +27,7 @@ fn depot(source: &str) -> (String, BTreeMap<String, Vec<u8>>) {
             },
             kind: v3::Kind::Changelog,
         },
-        vec![v3::Object {
+        vec![v3::Entry {
             path: "en/MIGRATION.md".into(),
             sha256: sha(NOTE),
             size: NOTE.len() as u64,

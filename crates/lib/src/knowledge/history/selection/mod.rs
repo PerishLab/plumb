@@ -6,7 +6,7 @@ mod record;
 
 use super::super::{Inspector, Native, Reference, producer, wire::Wire};
 use super::{Family, History};
-use crate::windtun::qualification::{Fault, Read};
+use crate::declaration::qualification::{Fault, Read};
 
 pub use current::Selected;
 pub use materials::Nomination;

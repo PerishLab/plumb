@@ -90,7 +90,7 @@ fn reply(stream: &mut TcpStream, routes: &BTreeMap<String, Vec<u8>>) {
 pub fn bundle(channel: &str, version: &str, files: &[(&str, &[u8])]) -> v3::Bundle {
     let objects = files
         .iter()
-        .map(|(path, body)| v3::Object {
+        .map(|(path, body)| v3::Entry {
             path: (*path).into(),
             sha256: sha(body),
             size: body.len() as u64,

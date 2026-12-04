@@ -1,7 +1,7 @@
 mod s3;
 
 use crate::runtime::exchange;
-pub use s3::{Condition, Control, Object, Outcome, Policy};
+pub use s3::{Condition, Control, Outcome, Payload, Policy};
 use std::time::{Duration, Instant};
 
 const ATTEMPTS: u32 = 3;

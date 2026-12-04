@@ -1,8 +1,8 @@
 use super::identity::deed::{Inspection, Purpose};
+use plumb::declaration::qualification::{Fault, Remote, State};
 use plumb::semantics::admission::{
     Checkpoint, Inspector, Preparation, Record, Reference, Retention, Selection, World,
 };
-use plumb::windtun::qualification::{Fault, Remote, State};
 use serde_json::{Value, json};
 use std::io::Read;
 use std::path::Path;

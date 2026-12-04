@@ -1,5 +1,5 @@
 use super::{Authority, Native, Record, Reference, policy, wire::Wire};
-use crate::windtun::qualification::{Fault, Read};
+use crate::declaration::qualification::{Fault, Read};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeSet;

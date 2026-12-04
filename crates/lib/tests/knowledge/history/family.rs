@@ -2,8 +2,8 @@
 pub(super) mod fixture;
 
 use fixture::Inputs;
+use plumb::declaration::qualification::State;
 use plumb::semantics::Decision;
-use plumb::windtun::qualification::State;
 
 #[test]
 fn root() {

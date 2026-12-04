@@ -100,7 +100,7 @@ fn schema() {
 }
 
 #[test]
-fn withdrawn() {
+fn yanked() {
     let mut material = material();
     let mut record = entry("hidden", "1.0.0", vec![]);
     record["yanked"] = json!(true);

@@ -1,9 +1,9 @@
 use super::super::{
     Binding, Comparison, Inspector, Preparation, Projection, Reference, World, wire::Wire,
 };
+use crate::declaration::qualification::{Fault, Read, State};
 use crate::seat::depot::v3::Pointer;
 use crate::semantics::{Kind, Material, Snapshot, collection::Collector};
-use crate::windtun::qualification::{Fault, Read, State};
 use serde::Serialize;
 
 #[derive(Clone, Debug, Serialize)]

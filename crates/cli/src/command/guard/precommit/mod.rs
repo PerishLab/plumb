@@ -253,14 +253,14 @@ fn render(report: Report, json: bool) -> i32 {
         println!();
         println!(
             "  {}",
-            if report.ok {
+            if report.pass {
                 "within the boundary"
             } else {
                 "outside the boundary"
             }
         );
     }
-    i32::from(!report.ok)
+    i32::from(!report.pass)
 }
 
 fn rejected(root: &PathBuf, refusal: Refusal, json: bool) -> i32 {

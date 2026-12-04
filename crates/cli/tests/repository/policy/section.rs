@@ -166,7 +166,7 @@ fn conflict() {
 }
 
 #[test]
-fn runseal() {
+fn custody() {
     let scratch = tempfile::tempdir().expect("fixture");
     let root = scratch.path().join("plumb-runseal-conflict");
     std::fs::create_dir_all(&root).expect("fixture");

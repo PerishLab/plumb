@@ -35,8 +35,8 @@ fn verbs(fixture: &Fixture, verb: &str) -> Vec<Vec<String>> {
 }
 
 #[test]
-fn ruleset() {
-    if !isolated("merge::ruleset") {
+fn rules() {
+    if !isolated("merge::rules") {
         return;
     }
     plumb::depot::carry(crate::catalog::carried::FILES);

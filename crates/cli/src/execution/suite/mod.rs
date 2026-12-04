@@ -12,7 +12,7 @@ mod runtime;
 #[cfg(test)]
 mod tests;
 
-use super::capture::{Context, Image, Session};
+use super::capture::{Binding, Image, Session};
 use history::History;
 use model::{Group, Plan, Program, Schedule};
 use output::{Output, describe, report};
@@ -185,7 +185,7 @@ impl<F: Fn() -> Result<Command, String> + Sync> Runner<'_, F> {
         Ok(None)
     }
 
-    fn capture(&self, groups: &[Group<'_>], session: &Session) -> Result<Vec<Context>, String> {
+    fn capture(&self, groups: &[Group<'_>], session: &Session) -> Result<Vec<Binding>, String> {
         let configuration = session.configuration(self.carrier)?;
         for group in groups {
             let mut arguments = vec![
@@ -210,7 +210,7 @@ impl<F: Fn() -> Result<Command, String> + Sync> Runner<'_, F> {
     fn parallel(
         &self,
         programs: &[Program],
-        contexts: &[Context],
+        contexts: &[Binding],
         schedule: Schedule,
     ) -> Result<Vec<Option<Completed>>, String> {
         let queue = Queue { schedule };

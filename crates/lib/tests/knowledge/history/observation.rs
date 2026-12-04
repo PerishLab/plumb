@@ -1,7 +1,7 @@
 use super::family::fixture::Inputs;
+use plumb::declaration::qualification::{Fault, Read, State};
 use plumb::semantics::Decision;
 use plumb::semantics::admission::{Inspector, Record};
-use plumb::windtun::qualification::{Fault, Read, State};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
@@ -25,7 +25,7 @@ impl Trace {
                 },
             );
         }
-        held.present();
+        held.place();
         Self {
             held,
             reads: RefCell::default(),

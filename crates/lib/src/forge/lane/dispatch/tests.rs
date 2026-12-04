@@ -68,7 +68,7 @@ fn context() {
             Digest::read(&"3".repeat(64)).unwrap(),
         )),
     );
-    let context = super::super::evidence::Context::new(
+    let context = super::super::evidence::Frame::new(
         held.target().clone(),
         held.request().clone(),
         2,

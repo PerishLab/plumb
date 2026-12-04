@@ -99,7 +99,7 @@ impl Inputs {
             "files":self.files.len(),"payload":Self::packed(&serde_json::to_vec(&self.files).unwrap())})
     }
 
-    fn parse(&self, value: &Value) -> Result<Payload, plumb::windtun::qualification::Fault> {
+    fn parse(&self, value: &Value) -> Result<Payload, plumb::declaration::qualification::Fault> {
         Payload::parse(&serde_json::to_vec(value).unwrap(), &self.world)
     }
 }
@@ -186,7 +186,7 @@ fn inventory() {
     held.files[0]["path"] = json!("目录/file");
     assert_eq!(
         held.parse(&held.value()).unwrap_err().state,
-        plumb::windtun::qualification::State::Unknown
+        plumb::declaration::qualification::State::Unknown
     );
 }
 

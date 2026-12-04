@@ -3,7 +3,7 @@ mod value;
 #[cfg(test)]
 mod testing;
 
-use crate::windtun::qualification::{Fault, Read};
+use crate::declaration::qualification::{Fault, Read};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};

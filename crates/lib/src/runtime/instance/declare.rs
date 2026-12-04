@@ -23,7 +23,7 @@ pub struct Inputs<'a> {
     pub argument: Option<&'a str>,
     pub file: Option<&'a Path>,
     pub get: &'a dyn Fn(&str) -> Option<String>,
-    pub hostkey: &'a Path,
+    pub host: &'a Path,
 }
 
 pub(super) fn file() -> Option<PathBuf> {

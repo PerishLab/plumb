@@ -19,8 +19,8 @@ mod base;
 #[path = "candidate/merge.rs"]
 mod merge;
 
-#[path = "supersession.rs"]
-mod supersession;
+#[path = "successor.rs"]
+mod successor;
 
 #[path = "candidate/retire.rs"]
 mod retire;

@@ -31,7 +31,7 @@ impl Fixture {
         Runtime {
             schema: Runtime::SCHEMA.into(),
             root: "/fixture/source".into(),
-            ok: true,
+            pass: true,
             strength: "full".into(),
             boundary: "head".into(),
             commit,
@@ -62,7 +62,7 @@ fn tampering() {
     for changed in 0..5 {
         let mut value = held.clone();
         match changed {
-            0 => value.ok = false,
+            0 => value.pass = false,
             1 => value.strength = "partial".into(),
             2 => value.commit = "a".repeat(40),
             3 => value.guard.actions[0].world = "0".repeat(64),
@@ -129,7 +129,7 @@ fn worlds() {
     assert_ne!(raw, ambiguous);
     assert_eq!(
         World::parse(ambiguous.as_bytes()).unwrap_err().state,
-        plumb::windtun::qualification::State::Refused
+        plumb::declaration::qualification::State::Refused
     );
     let mut reused = held.clone();
     reused.head = "a".repeat(40);
@@ -143,7 +143,7 @@ fn worlds() {
     let raw = serde_json::to_vec(&missing).unwrap();
     assert_eq!(
         World::parse(&raw).unwrap_err().state,
-        plumb::windtun::qualification::State::Unknown
+        plumb::declaration::qualification::State::Unknown
     );
     for changed in 0..7 {
         let mut value = held.clone();

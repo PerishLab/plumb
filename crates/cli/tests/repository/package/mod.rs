@@ -5,7 +5,7 @@ use std::process::Command;
 
 const WILDCARD: &str = "wildcard into src";
 
-const MANAGER: &str = "package.json declares packageManager";
+const PACKAGER: &str = "package.json declares packageManager";
 
 const ENGINES: &str = "package.json declares engines";
 
@@ -81,8 +81,8 @@ fn engines() {
         write(root.path(), "package.json", manifest);
         let out = doctor(root.path());
         assert_eq!(out.contains(ENGINES), engines, "{manifest}: {out}");
-        assert_eq!(out.contains(MANAGER), manager, "{manifest}: {out}");
-        for marker in [ENGINES, MANAGER] {
+        assert_eq!(out.contains(PACKAGER), manager, "{manifest}: {out}");
+        for marker in [ENGINES, PACKAGER] {
             for line in out.lines().filter(|line| line.contains(marker)) {
                 assert!(line.contains(COOKBOOK), "{manifest}: {line}");
             }

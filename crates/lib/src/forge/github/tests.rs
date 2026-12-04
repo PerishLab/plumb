@@ -139,7 +139,7 @@ fn merges(root: &Path) -> Vec<Vec<String>> {
 
 #[cfg(unix)]
 #[test]
-fn ruleset() {
+fn rules() {
     let dir = tempfile::tempdir().unwrap();
     let client = client(
         dir.path(),

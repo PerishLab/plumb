@@ -7,7 +7,8 @@ use sha2::{Digest, Sha256};
 pub struct Runtime {
     pub schema: String,
     pub root: String,
-    pub ok: bool,
+    #[serde(rename = "ok")]
+    pub pass: bool,
     pub strength: String,
     pub boundary: String,
     pub commit: String,
@@ -45,7 +46,7 @@ impl Runtime {
     }
 
     pub fn validate(&self) -> Result<(), String> {
-        if self.schema != Self::SCHEMA || !self.ok {
+        if self.schema != Self::SCHEMA || !self.pass {
             return Err("runtime Guard is not a successful supported observation".into());
         }
         if self.strength != "full" || self.boundary != "head" {

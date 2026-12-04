@@ -71,7 +71,7 @@ fn write(root: &Path, name: &str, body: &str) {
 }
 
 #[test]
-fn helpers() {
+fn fixtures() {
     let mut fixture = Fixture::new();
     fixture.add("regular", "test");
     fixture.add("helper", "bin");

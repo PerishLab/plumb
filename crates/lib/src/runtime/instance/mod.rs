@@ -24,13 +24,13 @@ pub fn current() -> Result<Instance, String> {
     select(None)
 }
 pub fn select(argument: Option<&str>) -> Result<Instance, String> {
-    let hostkey = path::current()?;
+    let host = path::current()?;
     let file = declare::file();
     resolve(&Inputs {
         argument,
         file: file.as_deref(),
         get: &crate::config::value,
-        hostkey: &hostkey,
+        host: &host,
     })
 }
 pub fn resolve(inputs: &Inputs<'_>) -> Result<Instance, String> {
@@ -40,7 +40,7 @@ pub fn resolve(inputs: &Inputs<'_>) -> Result<Instance, String> {
             id,
             source,
         }),
-        None => read(inputs.hostkey),
+        None => read(inputs.host),
     }
 }
 

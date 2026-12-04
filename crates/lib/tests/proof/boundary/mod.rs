@@ -86,7 +86,7 @@ fn subset() {
     let report = inspect(&repo, &base, &head, &["crates/api"]);
     assert_eq!(report.changed, ["crates/api/a.rs", "crates/apricot/a.rs"]);
     assert_eq!(report.outside, ["crates/apricot/a.rs"]);
-    assert!(!report.ok);
+    assert!(!report.pass);
 }
 
 #[test]
@@ -116,7 +116,7 @@ fn copy() {
     let report = inspect(&repo, &base, &head, &["copied"]);
     assert_eq!(report.changed, ["copied/item.rs"]);
     assert!(report.outside.is_empty());
-    assert!(report.ok);
+    assert!(report.pass);
 }
 
 #[cfg(unix)]
@@ -135,7 +135,7 @@ fn changes() {
     let head = repo.commit("changes");
     let report = inspect(&repo, &base, &head, &["."]);
     assert_eq!(report.changed, ["added", "deleted", "typed"]);
-    assert!(report.ok);
+    assert!(report.pass);
 }
 
 #[test]
@@ -167,7 +167,7 @@ fn gitlink() {
     let head = repo.commit("advance gitlink");
     let report = inspect(&repo, &base, &head, &["vendor"]);
     assert_eq!(report.changed, ["vendor/child"]);
-    assert!(report.ok);
+    assert!(report.pass);
 }
 
 #[test]
@@ -179,7 +179,7 @@ fn root() {
     let head = repo.commit("head");
     let report = inspect(&repo, &base, &head, &[".", "a"]);
     assert_eq!(report.write, ["."]);
-    assert!(report.ok);
+    assert!(report.pass);
 }
 
 #[test]

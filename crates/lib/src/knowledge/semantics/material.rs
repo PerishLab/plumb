@@ -8,7 +8,8 @@ pub enum Kind {
     Schema,
     Case,
     Setup,
-    Helper,
+    #[serde(rename = "helper")]
+    Support,
     Runtime,
 }
 

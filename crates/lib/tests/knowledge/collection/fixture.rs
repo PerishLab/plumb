@@ -1,7 +1,7 @@
-use plumb::seat::depot::v3::{self, Identity, Manifest, Object, Pointer, Publication};
+use plumb::declaration::qualification::{Fault, Read};
+use plumb::seat::depot::v3::{self, Entry, Identity, Manifest, Pointer, Publication};
 use plumb::semantics::collection::{Collector, Report};
 use plumb::semantics::subjects::Subjects;
-use plumb::windtun::qualification::{Fault, Read};
 use serde_json::{Value, json};
 use sha1::{Digest, Sha1};
 use std::{cell::RefCell, collections::BTreeMap};
@@ -95,7 +95,7 @@ impl Fixture {
         }
         let objects = files
             .iter()
-            .map(|(path, raw)| Object {
+            .map(|(path, raw)| Entry {
                 path: path.clone(),
                 sha256: plumb::depot::sha(raw),
                 size: raw.len() as u64,

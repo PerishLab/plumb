@@ -2,7 +2,7 @@ use super::{
     material::Codec,
     world::{Change, Fixture, GH, ROOT},
 };
-use plumb::windtun::qualification::{Inspector, State};
+use plumb::declaration::qualification::{Inspector, State};
 use serde_json::json;
 
 #[test]
@@ -144,7 +144,7 @@ fn format() {
 
 #[test]
 fn late() {
-    use plumb::windtun::qualification::{Read, Result};
+    use plumb::declaration::qualification::{Read, Result};
     use std::cell::Cell;
     struct Pending<'a> {
         fixture: &'a Fixture,

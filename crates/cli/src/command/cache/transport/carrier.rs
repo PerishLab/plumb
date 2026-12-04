@@ -1,11 +1,11 @@
 use plumb::config::{Binding, Contract, Environment, Execution};
 use std::path::Path;
 
-pub(crate) struct Context {
+pub(crate) struct Carrier {
     pub image: String,
 }
 
-impl Context {
+impl Carrier {
     pub fn read(root: &Path) -> Result<Option<Self>, String> {
         let Some(container) = plumb::config::value("PLUMB_GUARD_CONTAINER") else {
             return Ok(None);

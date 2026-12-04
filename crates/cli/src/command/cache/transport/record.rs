@@ -1,4 +1,4 @@
-use super::context::Context;
+use super::carrier::Carrier;
 use super::inputs::Stamp;
 use super::inputs::{Input, relative};
 use super::target::{Seal, Target};
@@ -70,11 +70,11 @@ impl Hint {
             .all(|(name, input)| relative(name) && input.valid(self.stamp))
     }
 
-    pub fn ready(bucket: &Path, context: &Context) -> Result<bool, String> {
+    pub fn ready(bucket: &Path, context: &Carrier) -> Result<bool, String> {
         Ok(Self::refusal(bucket, context)?.is_none())
     }
 
-    pub fn refusal(bucket: &Path, context: &Context) -> Result<Option<&'static str>, String> {
+    pub fn refusal(bucket: &Path, context: &Carrier) -> Result<Option<&'static str>, String> {
         let Some(hint) = Self::read(bucket)? else {
             return Ok(Some("snapshot-missing"));
         };

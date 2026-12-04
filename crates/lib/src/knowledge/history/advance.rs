@@ -1,9 +1,9 @@
 use super::super::{Inspector, Reference, Transition, wire::Wire};
 use super::Family;
+use crate::declaration::qualification::{Fault, Read};
 use crate::semantics::{
     Assessment, Baseline, Decision, Release, Request, Review, State, version::Markers,
 };
-use crate::windtun::qualification::{Fault, Read};
 
 impl<R: Read> Inspector<R> {
     pub(super) fn advance(

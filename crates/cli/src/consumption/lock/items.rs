@@ -17,7 +17,7 @@ pub fn sign(model: &mut Model, units: &[Unit]) {
                 model.aliases.insert(
                     path,
                     Alias {
-                        params: scope.generics,
+                        slots: scope.generics,
                         target,
                     },
                 );

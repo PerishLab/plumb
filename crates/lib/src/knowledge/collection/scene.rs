@@ -1,10 +1,10 @@
 use super::{bundle::Index, wire::Wire};
-use crate::seat::depot::v3::{self, Manifest, Pointer, Route};
-use crate::semantics::{Kind, Material, subjects::Subjects};
-use crate::windtun::{
+use crate::declaration::{
     Scenes,
     qualification::{Fault, Read},
 };
+use crate::seat::depot::v3::{self, Manifest, Pointer, Route};
+use crate::semantics::{Kind, Material, subjects::Subjects};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -138,7 +138,7 @@ impl<R: Read> Reader<'_, R> {
             let bytes = &objects[&object.path];
             materials.push(
                 Material::new(
-                    Kind::Helper,
+                    Kind::Support,
                     format!("scene/{}", object.path),
                     bytes,
                     object.executable,

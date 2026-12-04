@@ -1,6 +1,6 @@
 use super::{World, wire::Wire};
+use crate::declaration::qualification::Fault;
 use crate::semantics::{Decision, Kind, Material, Review, Snapshot};
-use crate::windtun::qualification::Fault;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

@@ -9,7 +9,7 @@ pub mod replace;
 
 pub use plumb_macro::{bytes, catalogue, resource};
 
-pub const TMP: &str = ".tmp";
+pub const SCRATCH: &str = ".tmp";
 
 pub fn global(key: &str) -> Option<PathBuf> {
     if cfg!(windows) {
@@ -22,8 +22,8 @@ pub fn local(repository: &Path, key: &str) -> PathBuf {
     repository.join(format!(".{key}"))
 }
 
-pub fn tmp(repository: &Path, key: &str) -> PathBuf {
-    repository.join(TMP).join(key)
+pub fn scratch(repository: &Path, key: &str) -> PathBuf {
+    repository.join(SCRATCH).join(key)
 }
 
 pub fn home() -> Option<PathBuf> {

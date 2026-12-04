@@ -26,8 +26,9 @@ pub struct Report {
     pub digest: String,
     pub retired: usize,
     pub coverage: Coverage,
-    pub hits: Vec<Hit>,
-    pub ok: bool,
+    pub hits: Vec<Finding>,
+    #[serde(rename = "ok")]
+    pub pass: bool,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize)]
@@ -38,7 +39,7 @@ pub struct Coverage {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
-pub struct Hit {
+pub struct Finding {
     pub path: String,
     pub surface: &'static str,
     pub term: String,
@@ -122,13 +123,13 @@ pub fn sift(snapshot: &Snapshot, dictionary: &Dictionary) -> Result<Report, Refu
     .scan()
 }
 
-fn report(dictionary: &Dictionary, coverage: Coverage, hits: Vec<Hit>) -> Report {
+fn report(dictionary: &Dictionary, coverage: Coverage, hits: Vec<Finding>) -> Report {
     Report {
         schema: SCHEMA,
         codec: CODEC,
         digest: dictionary.digest.clone(),
         retired: dictionary.terms.len(),
-        ok: hits.is_empty(),
+        pass: hits.is_empty(),
         coverage,
         hits,
     }
@@ -166,12 +167,17 @@ impl Closure<'_> {
     }
 }
 
-fn matches(path: &str, bytes: &[u8], surface: &'static str, dictionary: &Dictionary) -> Vec<Hit> {
+fn matches(
+    path: &str,
+    bytes: &[u8],
+    surface: &'static str,
+    dictionary: &Dictionary,
+) -> Vec<Finding> {
     dictionary
         .terms
         .iter()
         .filter(|term| contains(bytes, term.as_bytes()))
-        .map(|term| Hit {
+        .map(|term| Finding {
             path: path.to_owned(),
             surface,
             term: term.clone(),

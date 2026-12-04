@@ -38,7 +38,7 @@ esac
     command
         .args([
             "--exact",
-            &format!("command::packages::follow::tests::stale::{name}"),
+            &format!("command::packages::follow::tests::expired::{name}"),
             "--nocapture",
         ])
         .env("PLUMB_TEST_STALE", name)
