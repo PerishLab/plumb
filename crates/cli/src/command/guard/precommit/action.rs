@@ -191,7 +191,7 @@ impl Attempt<'_> {
             .flatten();
         if let Some(check) = pending.iter().find(|check| check.proof.name == "guard/web") {
             crate::diagnostic::measure("packages.fetch", || {
-                plumb::packages::fetch(&index.root, &check.exclusions)
+                super::suite::fetch(&index.root, &check.exclusions)
             })?;
             tree::unchanged(index)?;
         }

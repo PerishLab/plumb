@@ -138,6 +138,29 @@ fn manifest(path: &str) -> bool {
         .is_some_and(|name| !name.is_empty() && !name.contains('/'))
 }
 
+pub(super) fn fetch(root: &std::path::Path, exclusions: &[String]) -> Result<(), String> {
+    plumb::packages::fetch(root, exclusions).map_err(|error| {
+        let profile = std::env::var_os("RUNSEAL_PROFILE");
+        hint(error, profile.is_some_and(|value| !value.is_empty()))
+    })
+}
+
+fn hint(mut error: String, profiled: bool) -> String {
+    if !profiled
+        && error.lines().any(|line| {
+            line.split_whitespace()
+                .any(|word| word == "ERR_PNPM_FETCH_401")
+                && (line.contains("@perishlab/")
+                    || line.to_ascii_lowercase().contains("@perishlab%2f"))
+        })
+    {
+        error.push_str(
+            "\nRetry with the Runseal profile for private packages: runseal :liberte plumb guard .",
+        );
+    }
+    error
+}
+
 pub(super) fn prepare(
     root: &std::path::Path,
     commands: &mut [Vec<String>],
@@ -208,6 +231,42 @@ pub(super) fn operation(name: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const PRIVATE: &str = "ERR_PNPM_FETCH_401 GET https://npm.pkg.github.com/download/@perishlab/design/0.8.0: Unauthorized - 401";
+    const HINT: &str =
+        "\nRetry with the Runseal profile for private packages: runseal :liberte plumb guard .";
+
+    #[test]
+    fn private() {
+        for diagnostic in [
+            PRIVATE.into(),
+            PRIVATE.replace("@perishlab/", "@perishlab%2F"),
+        ] {
+            let error = format!(
+                "package command \"pnpm\" failed (exit status: 1)\nstdout: {diagnostic}\nstderr: <no output>"
+            );
+            assert_eq!(hint(error.clone(), false), format!("{error}{HINT}"));
+        }
+    }
+
+    #[test]
+    fn unrelated() {
+        for (error, profiled) in [
+            (PRIVATE.into(), true),
+            (PRIVATE.replace("@perishlab/", "@other/"), false),
+            (
+                PRIVATE.replace("ERR_PNPM_FETCH_401", "ERR_PNPM_FETCH_403"),
+                false,
+            ),
+            (
+                "ERR_PNPM_FETCH_401 GET https://registry.npmjs.org/public\nWARN @perishlab/design"
+                    .into(),
+                false,
+            ),
+        ] {
+            assert_eq!(hint(error.clone(), profiled), error);
+        }
+    }
 
     #[test]
     fn pinned() {
