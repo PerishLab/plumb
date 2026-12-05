@@ -1,590 +1,232 @@
 # Plumb
 
-Read the [PerishLab delivery governance](https://github.com/PerishLab/.github/blob/main/GOVERNANCE.md) at work start and again before delivery or Issue closure. It owns organization-wide Issue, pull request and acceptance policy.
+开工与交付前阅读 [PerishLab 交付治理](https://github.com/PerishLab/.github/blob/main/GOVERNANCE.md)。组织级 Issue、pull request 与验收政策以它为准。
 
 ## Question
 
-How can multi-agent sessions keep repository structure, lock and Guard proofs, and release markers true as source and tool authority change? Each product previously paid to implement shared checks and delivery conventions, and each new session had to reconstruct their relationships. Plumb carries one executable skeleton and brings it to each repository. A divergence with an established shape is a defect in the skeleton. A shared practice takes one default once its shape settles, with each product declaring its identity and values.
+源与工具权威变化时，多代理会话如何让仓库结构、锁、Guard 证明与发布标记保持为真？过去每个产品各自实现同一套检查与交付约定，每次会话还要重建它们的关系。Plumb 携带一份可执行骨架并带到每个仓库。与既定形态的偏离是骨架缺陷。实践一旦定型，只保留一个默认；产品只声明身份与取值。
 
 ## Responsibility
 
-Plumb owns the `plumb.toml` repository declaration, Doctor's observations, and Guard's staged-tree proof. It carries the rules, Cookbook and assets through Depot, stamps immutable release markers, and dispatches their publication to Wharf. It supplies shared instance identity and the static Windtun and Brand checks.
+Plumb 拥有 `plumb.toml` 仓库声明、Doctor 观测与 Guard 的暂存树证明。规则、Cookbook 与资产经 Depot 携带；不可变发布标记由 Plumb 盖印，出版交给 Wharf。它还提供共享实例身份，以及 Windtun 与 Brand 的静态检查。
 
-The repository is the living specimen of the skeleton. An archetype must be built and published to qualify as a specimen. Describe any unexercised contract explicitly. Ship checks before generators and preserve the removability of each element. Let `plumb::seat` resolve runtime locations and `plumb::seat::resource!` carry compile-time non-rule fallbacks.
+仓库是骨架的活体标本。原型必须建成并发布才算标本。未行使的契约要显式写明。先交付检查，再交付生成器，并保持每个元素可拆除。运行时位置由 `plumb::seat` 解析；编译期非规则回退由 `plumb::seat::resource!` 携带。
 
 ## Invariants
 
-### Guard
+### 形态
 
-Guard is a staged-tree proof, not a repository workflow. Plumb carries the
-pre-commit and commit-message hooks in its binary; `configuration install`
-projects them and Doctor requires their presence.
-Guard stages proof state below `PLUMB_HOME` and carries the compact proof in Git history. Land and
-release marker creation refuse a tree without that exact proof; an unchanged
-action world is reused and never starts a process.
+产品在 `plumb.toml` 的 `[identity] ns` 只命名一次，且等于仓库名。发布、Doctor 与后续身份读取都从这里取；`[release]` 不自带名字。`[layout]` 声明座位与文件；Rust 成员在 `crates/*`，规则、资产、Cookbook 与长帮助在 `crates/cli/{rules,assets,cookbook,help}`。未声明的仓库，Doctor 记为 blind；没有 `plumb.toml`，Guard 拒绝证明暂存树。
 
-A Guard authority is the producer a proof names (`vX.Y.Z@commit`) and the
-active Depot configuration generation (`<sha256>`); `judge` matches both
-exactly. `plumb release authority --json` prints the running binary's
-`{"producer": "vX.Y.Z@<commit>"}`, and wharf writes that producer into each
-stable seal as `"guard": {"producer": "vX.Y.Z@<commit>"}` while resolving the
-floating `depot` generation independently from
-`depot.plumb.perish.uk/channels/stable/configurations/latest.json` (pinning it
-across `ship.yml` jobs via `PLUMB_CONFIGURATION`). `Authority::released()` and
-`Authority::stable()` accept both legacy `{"producer", "depot"}` and decoupled
-`{"producer"}` seals, resolving the floating Depot generation fail-closed when
-omitted. The locations are fixed; only unit tests override them. A caller
-accepting several authorities picks the proof's own with `Authority::among`,
-then verifies.
+`[release.cargo]` 声明 Cargo 注册表与要发表的包。纯 `.sx` 产品声明 `[release.simplex]`（`bootstrap`、`seed`）：要求常规 `simplex.toml` 与 `apps/`，每个二进制对应 `apps/<binary>/main.sx`，seed 必须覆盖已声明目标且 URL/摘要形状固定，并禁止与 Cargo.toml / `[release.cargo]` 并存。`bootstrap = true` 还要求二进制名为 `simplex` 以及 `lemmas/compiler/cli/process.sx`。`[release].targets` 默认可覆盖 linux/macos/windows；无二进制的 Cargo 库可用它声明原生套件平台，不产生可执行档案。Windows 管理器可选 `[release.windows] scope`。OpenWrt 安置走 `[release.apk]`。
 
-Guard forwards the resolved `PLUMB_CONFIGURATION` and Depot mark to
-`guard/ectropy` so Guard and Ectropy evaluate the exact same immutable Depot
-generation, and infers `guard/ectropy` on any `plumb.toml`-governed repository
-without requiring a standalone `ectropy.toml`. During bailiwick convergence,
-`doctor`, `guard`, `lock`, `dispatch` and `policy` dual-read `[ectropy]`,
-`[sidecar]` and `[runseal]` tables in `plumb.toml` alongside transitional
-standalone `<tool>.toml` files, refusing fail-closed when both exist in the
-same repository.
+人读政策经级联进入。Radicula 拥有通用配置运行时与 derive。Plumb 提供前缀声明（锚点 crate 用 `#[plumb::config::prefix]`，非锚点可执行文件用 `#[plumb::config::prefix("<NS>")]`）、过渡双前缀查找 `plumb::config::migrated` 与环境查找。清单把注入的环境键写成目标产品派生的原样。
 
-Doctor reports an undeclared repository as blind. Without `plumb.toml`, Guard refuses to prove a staged tree. An undeclared Ectropy policy stays undeclared. Lock binds source, tools, expansions and reviews, and refuses stale, surplus or unknown evidence.
+### Guard、Doctor 与 Ectropy
 
-### Delivery
+Guard 是暂存树证明，不是仓库工作流。Plumb 二进制携带 pre-commit 与 commit-message 钩子；`configuration install` 投影它们，Doctor 要求它们存在。证明状态落在 `PLUMB_HOME` 下，紧凑证明写入 Git 历史。落地与发布标记创建拒绝缺少该精确证明的树；未变的 action world 被复用，不启动进程。
 
-`crates/lib/src/forge/delivery/kernel.rs` — the narrow `delivery` feature
-prepares and revalidates an exact candidate from caller-supplied Issue and
-pull declarations under released Guard authority, and holds the one squash
-merge contract and its readback that `land` and Concord both run. Only after
-that readback does it delete the branches a delivery pushed, by lease on the
-heads it pushed, and it keeps and names any that moved. It has no
-provider client: callers run its argument vector through their own command.
-Its distinct native-gate API accepts an explicit caller-owned verifier only
-for a source and base without Plumb governance. It binds native evidence to
-the exact source tree and shares topology, candidate construction and squash
-readback with Guarded delivery. Revalidation has two explicit forms:
-`revalidate` re-executes the verifier, and `confirm` repeats every other
-check while asking the gate only to recompute its identity evidence. Native
-evidence names inputs rather than attesting a result, so `confirm` never
-proves a pass on its own; the caller decides where an execution must
-precede a mutation, and only a gate that also implements `Identity` can be
-confirmed. The caller owns native authority admission and gate policy; no
-Plumb CLI switches to native delivery on a missing or invalid Guard proof.
-It is consumed by Concord. The registered `follow` operation observes only
-its automation-owned Auto Issue and pull; ordinary Issue delivery belongs
-to Concord. Repository-only `land` remains a separate explicit surface.
+Guard 权威是证明点名的生产者（`vX.Y.Z@commit`）
+加上现行 Depot 配置世代（`<sha256>`）；`judge` 两者都精确匹配。
+`plumb release authority --json` 打印运行二进制的
+`{"producer": "vX.Y.Z@<commit>"}`。
+Wharf 把该 producer 写入稳定封印的 `"guard"`，并从
+`depot.plumb.perish.uk/channels/stable/configurations/latest.json`
+独立解析浮动 `depot` 世代（经 `PLUMB_CONFIGURATION` 在 `ship.yml` 作业间钉住）。
+`Authority::released()` 与 `Authority::stable()` 同时接受遗留
+`{"producer", "depot"}` 与解耦 `{"producer"}` 封印；
+省略时 fail-closed 解析浮动 Depot 世代。位置固定，仅单测可覆盖。
+多权威调用方用 `Authority::among` 选取证明自身的权威再核验。
 
-### Brand
+Guard 把解析后的 `PLUMB_CONFIGURATION` 与 Depot 标记转给 `guard/ectropy`，
+使 Guard 与 Ectropy 评估同一不可变 Depot 世代；
+对任何 `plumb.toml` 治理的仓库推断 `guard/ectropy`，不要求独立 `ectropy.toml`。
+收敛期间，`doctor`、`guard`、`lock`、`dispatch` 与 `policy`
+双读 `plumb.toml` 的 `[ectropy]`、`[sidecar]`、`[runseal]`
+与过渡期独立 `<tool>.toml`；同一仓库两者并存则 fail-closed。
+未声明的 Ectropy 政策保持未声明。
+`plumb.toml` 无 `ectropy.toml` 时继承 Depot（`[ectropy]` fail-closed；
+无独立 `word`/`vocabulary` 开关）。
 
-Crest owns brand geometry, palette and supported image variants. The Web specimen
-uses the formal Design adapter and registered plumb product, including its head
-media. The specimen uses Shell to declare its actual theme surface. Its root
-Home is prerendered and hydrated as the same component; Views mounts unrendered
-entries instead of hydrating a different component over that root. Retired unused
-brand copies are removed; ordinary business graphics are
-not automatically classified as branding.
+`document.*` 要求根 `AGENTS.md` 七段骨架（`Question` 至 `Exit`）、
+Markdown 白名单（根 `README`/`CREDITS`，`DESIGN.md` 须在 Authorities 引用；
+magic 可引用配套证明手册；workshop 可在 Authorities 引用
+`devices/`、`instances/`、`skills/workshop/` 后保留那些前缀下的 Markdown），
+以及 `[identity]` 封域索引。
+`transitional` 以 `noted` 警告；嵌套 `AGENTS`/`ARCHITECTURE`/`CLAUDE` fail-closed。
+Guard 复测稳定物：一次 `guard.packages.rollover` 重试；
+运行中控制位移动发出 `guard.control.rollover`。
+Guard 拥有租约、目标、注册表、前置与绑定；捕获不等于执行。
 
-An explicit [brand] table activates the current source/Guard consumption
-contract. The reader discovers root/apps/* Svelte/Vite applications instead of
-assuming every app is named web. Qualified configuration is a direct object or
-imported defineConfig, literal plugin options, Design plus the imported Svelte
-plugin, optional local absolute base and build.outDir. Other resolution,
-transforms, config imports, plugin implementations and dynamic selections remain
-unqualified. Unrelated each/snippet/await business templates do not invalidate
-brand references outside their scope. Brand references inside those lexical
-scopes, const or slot bindings in a brand-bearing scope, and snippet names that
-shadow an imported brand component remain unqualified. This bounded AST projection
-does not resolve arbitrary local component aliases. Module/context scripts remain
-unqualified. Literal TypeScript generics are parsed as type parameters and create
-no runtime brand binding; dynamic, malformed or JavaScript generics refuse.
-The default HTML carrier requires registered data-crest images in actual generated
-HTML. Explicit mode="views" qualifies only the standard Design Views bootstrap,
-root Vite base, login:false, one root view, and one unconditional brand under
-plain imported Shell/Frame layouts. Other bootstraps, aliases and route graphs
-stay unqualified. That carrier binds source, origins and unchanged official
-images; its output module digest is descriptive, not proof of compiled-source
-equivalence or runtime rendering. Browser display still needs independent evidence.
-The v2 report separates the carrier and rendering obligation and always reports
-browser verification as unverified.
+### Lock
 
-The Svelte compiler call must be genuine, unique and argument-free. Automatic
-Svelte configs, package browser mappings and producer self-reference app names
-stay unqualified. Required package, lock, app config and HTML inputs must be tracked
-regular files. Headless Views consumption requires an explicit null head receipt
-and no graphical head, allowing an empty data favicon only. Declared head media
-still requires its formal product/origin and image bytes; unsupported alternate
-image/manifest metadata refuses. Current copies require a pnpm input world; unsupported
-hosts and package worlds are not silently activated or given a UI framework.
+Lock 绑定源、工具、展开与审查，拒绝过期、多余或未知证据。Linux 优先。pre-commit 在同一 Runseal 世界运行 `plumb guard`；基线或权威移动后要续期证明。浮动 Depot（`PLUMB_CONFIGURATION`）fail-closed。npm 受年龄/第三方限制，工具统一（无 Corepack），夹具惰性；鉴权禁止进入仓库代码，离线禁止凭据。
 
-The optional origin library feature exposes the shared packages Origin capability queries the fixed official npm authority
-and fetches an exact stable archive without executing repository/package code.
-SHA512, package identity and bounded regular archive entries are verified. Its
-serialized reference/read operation validates content only; a supplied reference
-never authenticates a publisher. Guard captures its own references and complete
-formal publication identities before product execution and binds them into the
-web action input. Build execution remains credential-free.
+### 交付与 Auto
 
-After the build, the checker compares installed Crest/Design files with their
-formal archives, reads the official asset catalog, and checks every receipt
-selection/output byte, actual HTML head references and declared rendered image
-identities. Tracked app inputs also bind the web action, including root app
-source outside the usual apps directory. Tracked unchanged copies
-name only an official asset ID and consumer output path. They are checked before
-Guard cache reuse as well as after execution. No geometry, palette, product list
-or image digest becomes a second compiled brand truth. This bounded evidence
-proves neither arbitrary image semantics nor browser appearance, runtime request
-coverage or domain-wide activation. Formal tool distribution, installation and
-real land canaries remain separate rollout evidence.
+`crates/lib/src/forge/delivery/kernel.rs` 的窄 `delivery` 特性，
+在已发布 Guard 权威下，从调用方提供的 Issue 与 pull 声明准备并复验精确候选，
+并持有 `land` 与 Concord 共用的一条 squash 合并契约及其回读。
+回读之后才按所推送 head 的租约删除分支，并保留、点名任何已移动的引用。
+它没有 provider 客户端：调用方用自己的命令跑参数向量。
+原生门仅在无 Plumb 治理的源与基线上接受调用方自有核验器，
+并把原生证据绑到精确源树。
+`revalidate` 重跑核验器；`confirm` 重复其余检查并只让门重算身份证据。
+原生证据点名输入而不证明结果，故 `confirm` 本身不证明通过。
+缺少或无效的 Guard 证明不会让 CLI 切到原生交付。Concord 消费该内核。
+注册的 `follow` 只观察其自动化自有的 Auto Issue 与 pull，并做有界重试，
+绑定写入者、回执、引用、pull、源与提供者，保留已移动、非空或未知之物；
+普通 Issue 交付属于 Concord。仅仓库的 `land` 仍是独立显式面。
 
-### Lane
+交付复用包含执行准备，不只业务构建。已证明的工作负载不得仅因绑定使用原生 runner 就获得无关构建前置。昂贵工作前检查可用前置；恢复保留已完成证据，只重试受影响的工作。
 
-Schema2 selection/operation evidence retains its canonical bytes. Schema3
-confirmation links an immutable original unknown, a distinct new public
-Authorization Reference and an exact applied mutation observation. The new
-reference also differs from the original admission reference. Explicit
-linked readback preserves the entire request and original assessment. Ordinary
-operation access and settlement do not consume confirmation. The generic types
-bind references and supplied observations; they authenticate no authorization
-receipt, observer, physical writer idle or live publication/settlement. The
-consumer must independently fetch and validate the new public receipt under its
-prepared authority, prove current authority/quiescence and order evidence before
-state writes. Authority-specific execution details remain in that consumer's
-public receipt. Source support alone does not qualify an installed consumer.
+### 发布与 owed
 
-### Windtun
+`release` 只在发布线头上盖不可变标记。`ship` 把标记交给 Wharf，由 Wharf 出版所有介质。二者不是彼此的阶段。一条发布是一枚标记、一份封印，覆盖它所携带的全部可执行文件，因此 CLI 与其 server 一并发布。`[release.binary.<name>]` 可收窄目标并退出已安装管理器；安置（`deb`、带 chart 的 `oci`、`cfworker`）点名所携带之物。每个可执行文件绑定产品身份前缀；来自 `crates/api` 的 server 名为 `<product>-api`。
 
-The public declaration retains its v1 shape without services. Up to four explicit
-`[windtun.services.<product>]` entries use declaration/v2 and pass/v2. Each follows
-its canonical PerishLab stable authority and selects one `linux-x64-deb` primary
-executable through an exact canonical package-relative placement map. Services
-share the declared execution image. The published target remains unique and keeps
-its existing executable binding and content checks. The independent reader checks
-the full declared product set, native service tags and repositories, complete
-service distributions, seal/archive bytes and placements, then rechecks current
-inputs. Service package decoding and execution remain the formal runner's work;
-the reader does not run service code. V2 support alone does not deploy the trusted
-Wharf producer or qualify an actual service combination. Those require their own
-source deployment and full published-artifact canary.
+发布线由 `release open` 打开、`release close` 关闭。版本只升不降。
+稳定标记留下义务，须在下一枚标记前清偿：
+发行完成（`ship dispatch`，以 Wharf 的 `distribution.json` 为唯一权威）、
+变更被 main 持有（包含而非祖先，因为 main 只接受 squash；
+`release rejoin` 报告，落地该线变更即清偿）、
+changelog 与声明的 skill 已 `depot consign`、线已关闭。
+`command/operator/owed` 是义务表；每行点名规则、清偿命令与检测器。
+`release owed` 报告之。
+`release open`、`release stamp` 与 `ship dispatch`
+在仍 owed 时通常拒绝更高版本。
+`--successor GIT_BLOB` 认证来自 PerishLab/.github 受保护 main 的决定，
+只接纳一枚立即补丁（或 `0.x` 的立即 `0.(minor+1).0`）
+以及原发行仍 owed 时的第一枚 RC。
+稳定晋升核验已完成的精确 RC；已完成的后继耗尽该决定。
+清偿必有检测器，检测器必有清偿。
 
-### Distribution
+有发行记录时，记录单独说明发行进度：
+`ship status` 读它，`ship dispatch --watch` 用它判断运行，
+`release retract` 拒绝它显示任何公开物的标记。
+无记录的标记按封印保守判断。
+标记命名身份而非能力；读取历史标记并不授权今天生产其目标。
+制品复用按实际构建输入与工具世界键控；
+出版按该内容加上已验证标记与绑定实现键控。
+仅身份变化不得重复未受影响的构建或证明。
 
-Release semantics foundation reads current protected Wharf requirements and exact
-native review declarations. Its supplied record and frozen world codecs validate
-data and internal consistency; they authenticate no publisher, execution, baseline
-adoption or canary. A captured world must come from its original publication;
-rebuilding old source with today's controls cannot recover that historical world.
-The foundation does not enable a semantics gate in open, stamp or ship. Those
-admission and activation commitments remain open in Plumb #617 and Wharf #354.
+### Depot
 
-The shared record reader authenticates an immutable semantic object's exact bytes
-through its completed native issuer job and digest-bearing confirmation step,
-with protected-main history and fresh authority checks. Capture roles do not
-issue records. This producer authentication alone establishes no baseline
-adoption, boundary equality, execution, canary or publication permission; the
-matching trusted Wharf issuer must still be deployed and consumed.
-The initial baseline reader additionally verifies the actual annotated stable,
-complete original distribution and recorded combinations, original world,
-full source and immutable Scene collection, and exact native adoption review.
-Missing historical plans or resolved worlds remain unknown. This retrospective
-adoption does not claim original historical execution or release compliance.
-An effective tree differing from the archived source remains unknown until its
-complete effective-source materials are available; a hash alone is insufficient.
-The same material verification is available before issuance without authenticating
-the supplied record. Issuers consume that shared check; baseline readers add
-exact native object authentication. Neither phase grants publication permission.
+`depot consign` 寄存 changelog、skill、scene 与 configuration 世代；
+configuration 维护浮动频道指针
+`channels/{channel}/configurations/latest.json` 并支持显式回滚。
+Scene 携带普通文件材料，不构成执行许可；执行语义归 Seatrial。
+世代不可变、可寻址。
+最新指针可移动，但每次移动都点名发布标记并使用条件回读。
+产品用 `plumb.toml` 的 `skill = true` 声明是否欠 skill；
+depot 源若不同于 `https://depot.<product>.perish.uk` 则自行声明，
+没有中央产品目录。
+changelog 与 skill 源树是调用方临时介质，经 `--dir` 显式传入，
+绝不是仓库或 `PLUMB_HOME` 座位：`skills/*` 是退役座位，
+skill 在上一世代之上为该次发布写成。
+产品经自己的命令面消费 skill，精确世代与摘要绑定委托给 `plumb` 库。
+已发布 skill 从不声称匹配二进制未提供的强制。
+Wharf 是 Depot 与发行记录的唯一写入者。本仓库不携带工作流副本或发行密钥。
 
-World-bound review v2 names the exact before, candidate and original family anchor
-as separate snapshot/world digest pairs. Its shared projection validates each
-source/world binding and augments a copy of every snapshot with the same reserved
-runtime world material before the existing assessment algorithm runs. It never
-rewrites an adopted snapshot or rolls its anchor. World changes require the exact
-review even when source/Scene are identical; a byte difference alone does not
-force Y. The native reader authenticates the current declaration and author, not
-the supplied worlds or their semantic truth. This projection is advisory until
-trusted history, candidate-world provenance and complete admission are verified;
-v1 snapshot-only reviews cannot substitute for world-bound review.
+### 配置、观测与状态
 
-The native marker inventory reads every bounded GitHub tag page twice and
-rechecks repository identity. It retains each canonical release name and the
-native listed commit; repeated pages, unreadable or oversized inventories and
-moved observations cannot become an empty reservation set. It does not recover
-deleted tags, authenticate annotated tag objects, prove historical ordering or
-establish a complete retained version history. Full admission must combine these
-current observations with its immutable history and original family evidence;
-this inventory alone grants neither equality nor publication permission.
-
-Retained-history checkpoints bind the original adopted stable, exact repository,
-predecessor and cumulative marker/source reservations. Shared preparation reads
-the current discovery and complete current inventory, preserves disappeared tags,
-and refuses retargeting or a replaced root. The native reader authenticates each
-checkpoint through its dedicated history role and exact digest step, verifies
-the complete chain and full adoption, and rechecks mutable discovery and authority.
-Its 128-checkpoint/16-MiB observation bounds fail unknown. Pre-inception history
-remains unknown. Preparation data authenticates no supplied native fields and
-does not prove absence, conditional writes or recovery. Current discovery does
-not establish complete historical coverage, new-family transitions or publication.
-The matching writer, formal consumption and complete admission remain open.
-
-The effective-source payload reader verifies bounded decompression, every raw
-blob's size, SHA256 and Git identity, regular-file modes, complete directory
-structure and the reconstructed effective Git tree against the supplied world.
-Its current portable-path support is ASCII; unsupported Unicode remains unknown.
-This data reader neither authenticates the supplied world or producer nor grants
-publication. Existing baseline and comparison readers still refuse unavailable
-effective-source authority; successful payload decoding cannot bypass them.
-
-The native prepared-world reader authenticates a supplied descriptor's two exact
-public objects through the original completed semantic-world job and its unique
-dual-digest confirmation step, reusing the issuer's native identity verifier.
-It verifies complete effective source and rechecks immutable objects and current
-Wharf authority. Its authentication concerns original preparation, not current
-candidate freshness, semantic closure/equality, adoption or publication. CLI
-facts summarize source identities/counts; the library retains verified file data.
-Retained source objects and real installed consumption remain separate rollout
-obligations. This API does not loosen baseline or advisory comparison checks.
-
-Verified frames join an authenticated original baseline or a native prepared-world
-descriptor with its exact immutable source/Scene collection. Prepared frames retain
-the descriptor's bytes as reserved runtime material, so reviews bind complete
-source provenance as well as world inputs. Frame fields cannot be constructed or
-deserialized by callers. Shared frame projection reuses the same comparison and
-assessment path; it can handle differing effective trees only after complete
-source verification. Raw advisory projection still returns unknown there.
-Frames do not establish current candidate freshness, trusted history, semantic
-truth or publication permission; complete admission must reobserve those facts.
-
-The `windtun` library feature exports
-`plumb::windtun::qualification::{Inspector, Read, Remote}`. `Inspector` owns the
-bounded protocol judgment; `Read` supplies authenticated observations and never
-grants a verdict. The production `Remote` reads fixed GitHub metadata through
-`gh`, anonymous HTTPS objects and GHCR manifest bytes. It executes no product,
-suite or container and has no storage writer. Custom transports retain their own
-source authentication obligations; memory observations are test evidence only.
-
-`windtun check` selects an official repository and non-stable marker. It binds
-the product's exact annotated Git tag, source and manifest, current protected Wharf verifier
-requirements, latest declared attempt, native roles and complete steps, current
-product/runner/scene/image and actual archive bytes. The original reusable binary
-origin has an empty commit; the publication commit belongs to its validated
-binding. These identities must not be conflated. Mutable discovery and input
-worlds are rechecked after the immutable references and bytes are verified.
-
-The current scope is Linux x86_64, the recorded single-product combination and
-GHCR runtime images. Other registries and combinations remain unknown or refused.
-Distribution reads accept exactly the legacy record or that record with a
-`wharf.plan.reference/v1` reference. The reference binds the same source and
-original completed publisher; its planner attempt may precede completion. A
-later observing run does not retarget it. Its digest is validated as metadata,
-without a private plan read or a claim of content association.
-
-Reports keep qualification, unassessed content association and promotion separate;
-promotion is always false. This read-only surface does not activate promotion
-checks in stamp or Wharf. Help owns its selectors and exit codes. A source merge
-does not establish the release, installed consumer or delivery canary promised by
-PerishLab/plumb#509.
-
-- `release` only stamps its immutable marker on the head of a release line.
-  `ship` hands that marker to wharf, which publishes every medium. `depot
-  consign` places a marker's changelog, skill or scenes in wharf's yard, dispatches
-  wharf to lodge it, and reads Depot back; wharf is Depot's only writer.
-  Neither is a phase inside the other.
-- A release is one marker and one seal over every executable it carries, so a
-  CLI and its server release together by construction. Each executable in
-  `binaries` may narrow its targets and stay out of the installed manager
-  (`[release.binary.<name>]`); a placement (`deb`, `oci` with its chart,
-  `cfworker`) names what it carries. Every executable binds the product's
-  identity prefix, and a server built from `crates/api` is named
-  `<product>-api`.
-- Artifact reuse and distribution identity are separate domain-wide concerns,
-  across binaries and registry media. Plan must key reusable content by its
-  actual build inputs and tool world, and key publication by that content plus
-  the validated marker and binding implementation. Identity-only changes must
-  not repeat unaffected builds or proofs; binding and installation checks still
-  run when their inputs change. Ignoring a version field is not proof that it
-  cannot affect compiled behavior.
-- Distribution is wharf's. It binds reused content to the explicit marker
-  without rewriting its build provenance, mutating cached originals, or
-  replacing published objects, and it owns packaging, signing, readback and the
-  channel pointers. Reuse does not imply that a versioned package is
-  byte-identical or that a mutable registry tag proves immutable identity.
-- Plumb and plumb-lib must absorb the shared identity protocol and each medium's
-  binding mechanics. Applications retain their own commands, but version output,
-  Doctor, dispatch, and Depot consumers must agree on one bound identity. A
-  missing or invalid binding must never masquerade as stable. Downstream repos
-  must not grow identity files, patch scripts, workflow copies, or format knobs.
-  For Rust binaries, the selected direction is a reserved embedded identity
-  region bound after compilation and before final signing. This is a convergence
-  contract, not a claim of completed support: platform retention, optimized
-  runtime reads, signing, and consumer acceptance must be proved before release.
-- A release line is opened by `release open` and closed by `release close`;
-  a stable marker leaves obligations that are paid before the next marker:
-  its distribution completed (`ship dispatch`, read from wharf's
-  `distribution.json`, the one authority on how far a marker is distributed,
-  which is also what a stable stamp reads for the prerelease it promotes),
-  its changes held by main (contained, not ancestral, since main takes only
-  squash merges; `release rejoin` reports it and landing the line's changes
-  settles it), its changelog on Depot and its skill where one is declared
-  (`depot consign`), and its line closed. `command/operator/owed` is their
-  table; each row names its rule, the command that settles it and the detector
-  that reads it, `release owed` reports it, and `release open`, `release
-  stamp` and `ship dispatch` normally refuse a later version while one is owed.
-  An explicit `--successor GIT_BLOB` on open, stamp and dispatch authenticates
-  a decision from the protected main of PerishLab/.github. It admits one exact
-  immediate patch (or immediate `0.(minor+1).0` minor for `0.x` predecessors)
-  and first RC while the original distribution remains owed. All other
-  applicable obligations must be settled. Source, native refs, old receipt and
-  stable channel must agree with the decision. Stable promotion verifies the
-  completed exact RC and a completed successor exhausts the decision.
-  A settlement never ships without its detector, nor
-  a detector without its settlement.
-- Wherever a marker has a distribution record, it alone says how far the marker
-  is distributed: `ship status` reads it, `ship dispatch --watch` judges its run
-  by it, and `release retract` refuses a marker it shows anything public for. A
-  marker without one — older than the record, or one whose record was lost — is
-  judged by its seal, conservatively.
-- A marker names identity, not capability. Reading a historical marker does not
-  authorize producing its targets today; wharf refuses what the product's own
-  manifests no longer support.
-- Depot consigns changelog, skill, scene and configuration generations;
-  configuration maintains the floating channel pointer
-  `channels/{channel}/configurations/latest.json` with explicit rollback. Scenes carry regular file materials,
-  not an admission to execute them; Seatrial owns their execution semantics. Generations remain immutable and
-  addressable. A latest pointer may move, but every movement names the release
-  marker and uses conditional readback. A product's own `plumb.toml` declares
-  whether it owes a skill (`skill = true`) and, where it differs from
-  `https://depot.<product>.perish.uk`, its depot source; there is no central
-  product catalogue. Changelog and skill source trees are caller-owned temporary
-  media passed explicitly with `--dir`, never repository or `PLUMB_HOME` seats:
-  `skills/*` is a retired seat, and a skill is written for its release on top
-  of the previous generation. Products
-  consume a skill through their own command surface while delegating its exact
-  generation and digest binding to `plumb` the library.
-- The distribution workflow lives in wharf, which sits above Plumb. This
-  repository carries no workflow copy and no distribution secret: `plumb ship
-  dispatch` hands wharf a marker, and wharf is the only writer.
-
-- Delivery reuse includes execution preparation, not only business builds.
-  A proven workload must not acquire an unrelated build prerequisite merely
-  because binding uses a native runner. Check available prerequisites before
-  expensive work; recovery preserves completed evidence and retries only the
-  affected work. Measure the complete delivery path, including preparation,
-  queueing, and readback; cache hits alone do not prove efficient delivery.
-
-Historical family inspection authenticates complete adoption/transition chains,
-reconstructs every formal frame, retained reservation and world-bound review,
-and repeats those inputs before returning. Z preserves its initial X.Y anchor;
-verified Y establishes a new anchor without replacing the root. Supplied Request
-fields must equal the independent derivation. Missing transitions, exhausted
-bounds, missing effective-source materials and unverified X stay unknown.
-It selects no current stable, admits no prospective candidate and enables no gate.
-Transition preparation additionally binds current latest stable and fixed history,
-repeats the independent derivation and returns no authentication for supplied
-native fields or its derived family. It admits no prospective release. Historical preparation instead verifies the
-original bound checkpoint and complete formal publication, so later tool releases
-do not prevent retrospective reconstruction. Its explicit historical freshness
-never substitutes for current release admission.
-Its matching transition producer and formal consumer qualification remain open.
-
-Historical family judgment is explicitly `historical_reconciliation`, with
-`admission` remaining `unknown`, including inside current selection.
-It compares an already formally published stable against its predecessor and
-fixed family anchor using the reservation prefix through that stable. This is a
-semantic minimum Y/Z judgment, not an inferred original inventory: a numerically
-higher reservation may have existed before that publication. All cumulative
-reservations remain in the exact independently derived Request and authenticated
-history. Known intervening stables cannot be skipped. Root, anchor, original
-publication, source, review, native issuer and repeated observation checks remain
-required; X stays unknown without independent user verification. Current
-transition preparation additionally runs the full reservation assessment, and
-ordinary prospective Request assessment retains its complete inventory. Historical
-reconciliation grants no original release-compliance, candidate-admission or
-publication permission. PerishLab/plumb#656 records the explicit user decision.
-
-Stable family selection has a separate canonical record and fixed discovery.
-A separately retained inception binds the first selection; lost discovery never
-authorizes a different first branch. Its dedicated native role authenticates selection origin, while current selection
-also reconstructs the family, authenticated predecessor sequence and retained
-history against the caller's expected original root. Predecessors must stay on
-the selected branch and advance stable. The latest retained stable must still
-exist at its exact live source; deleting a tag cannot authorize older selection.
-Current reservations may extend the selection's bound checkpoint. Repeated source,
-material, history, inventory, discovery and authority checks refuse movement.
-Nomination authenticates its observed family, never its supplied native fields or
-conditional update. The producer owns protected predecessor observation, CAS and
-unknown-write recovery; source data and public absence prove no writer authority.
-These metadata facts do not admit prospective releases or activate a scope.
-
-Family, transition and current-selection inspection share reads only within one
-operation. Every distinct method/address/limit is freshly reobserved before a
-result escapes, in last-use order so final discovery and authority checks remain
-at the end. Any changed bytes, presence or image identity refuse; unreadable
-evidence and exhausted bounds stay unknown. Each observation admits 1024 entries,
-128 MiB including addresses and 600 seconds checked around each transport call.
-Nested checks share their enclosing reads but never escape its final confirmation.
-No observation survives the operation, retries a failure or grants publication.
-
-### Configuration and observation
-
-Every product inherits these constraints.
-
-- A repository names its product once, as `[identity] ns` in `plumb.toml`,
-  equal to the repository name. Release, doctor and every later identity read
-  it from there; `[release]` carries no name of its own.
-- Human policy enters through the cascade. Radicula owns the generic config
-  runtime and derive; Plumb supplies prefix declaration (`#[plumb::config::prefix]`
-  for the anchor crate, or `#[plumb::config::prefix("<NS>")]` for non-anchor
-  executables such as `crates/api`), transitional dual-prefix lookup
-  (`plumb::config::migrated`), and environment lookup. Each binary declares its
-  sections, values and explicit layering, and owns the variables it supplies to
-  a template whose grammar the substrate owns. A manifest spells every injected
-  environment key exactly as the target product derives it.
-- Radicula owns the generic execution Context and its scoped carriers. Radicula
-  Trace consumes Context and owns its local frame completion; retained Context views
-  never own that completion. Locus owns its semantic Context and observation
-  records. The global observation Run selection remains a separate policy.
-
-Plumb owns the end form for these shared practices.
-
-- A stateful tool keeps one data home, resolved as ordinary four-layer
-  configuration. The end form derives it from a declared identity, such as
-  `#[plumb.cli(ns = "santi", key = "cli")]` yielding the `SANTI_CLI_DATA_HOME`
-  layer; its default location, naming, the migration of existing variables and
-  its Windows placement are plumb's to decide. Until then a product adds no new
-  name or precedence for it.
-- A CLI run has one observation: `plumb::observation` (feature
-  `observation`) records `cli.start`, then `cli.finish` with the exit code and,
-  for a non-zero exit, the `<producer>.fault` role holding the first failure
-  code the run noted. The shared observation binds Locus's parent-link collector
-  on the start record only, so a set `LOCUS_PARENT` appears as `locus.parent`
-  there; `parent` writes the caller's current frame span onto a child
-  `Command` and writes nothing when observation is off. A product declares its
-  producer, the file holding its `[locus]` section and its buffer, and notes
-  faults at its refusal sites. A fault is a `'static` stable identifier (a
-  Cookbook code, a catalogue rule id or a refusal kind), never message text,
-  arguments or paths. Each `Run` owns its engine, context and fault, so a
-  process may observe several runs in turn; free `view()`/`fault()` address the
-  run started last and not yet finished, and `Run::view`/`Run::fault` address
-  that run only. Each product moves its own copy onto it as its own change.
-  `Run::open` accepts the product's Locus Hook and returns configuration or
-  construction errors without printing them; disabled or missing configuration
-  returns `Ok(None)`. Engine diagnostics follow that Hook. Products retain
-  their own terminal-safe diagnostic handoff and business failure policy.
-  `Run::start` keeps the default stderr adaptor and its existing Option result.
-- A released skill never claims enforcement its matching binary does not
-  provide. Install, status and upgrade keep the global skill ledger anchored to
-  stable, and a non-stable skill takes an exact version and an explicit path,
-  receives a staged marker, and never enters managed state.
-  `Settings` provides a strict, default-disabled parsed observation snapshot.
-  `Run::configured` consumes that snapshot and the supplied Hook without reading
-  the declaration file or ambient endpoint configuration. Callers own parsing
-  failure handoff and explicit environment fallback; disabled snapshots touch no
-  spool or reporter. The original file-based `start` and `open` retain their
-  existing permissive section parsing and endpoint fallback. For HTTPS, an
-  enabled file declares both `endpoint` and absolute writer `key_file`. It can
-  add the canonical absolute `sender` path to a trusted Locus executable on
-  Unix. Other platforms use the SDK’s in-process sender and finite recovery.
-  With no local endpoint, key file or sender, the observer reads `LOCUS_API`,
-  `LOCUS_API_KEY_FILE` and optional `LOCUS_SENDER` together. A local setting
-  selects its own configuration and never borrows an ambient credential.
-  `Run::reporting` accepts `Configuration::new(settings, writer)` with an
-  optional writer-file reference and an optional `.sender(path)`. It reads no
-  ambient endpoint configuration. Locus owns
-  transport, key rotation and recovery. Each producer's HTTPS outbox is
-  `<declared-buffer>.https/<producer>`; recover it with
-  `locus deliver --buffer <outbox>`. Existing HTTP uses the declared buffer.
-  Run completion appends its final Atom and invokes the SDK’s bounded settle
-  once. An explicit sender allows command exit while delivery continues. A
-  later finite drain recovers any unconfirmed records.
-  Authenticated reads use a separately scoped reader and its token file.
-
-
-Plumb applies these constraints to its own implementation. Products may adopt the exports.
-
-- Machine state may be rewritten. Machine-written records live below the tool's
-  data-home state directory, name their shape version, and refuse a version
-  they do not know.
-- A state write lands beside the target and replaces it whole.
-- Acting on a managed path requires both a registry record and an in-path
-  marker naming the tool.
-- Package subprocesses resolve and verify their tools through captured
-  `config::Execution` bindings. Executable lookup and platform invocation stay
-  inside that mechanism.
-
-Anonymous public bucket GETs use one fixed ten-second global deadline, covering
-connection, response and body consumption. The shared reader preserves 404 as
-missing and all other unreadable/status failures as refusal. It adds no retry,
-alternate authority or evidence substitution. A successful byte read alone grants
-no authenticity, distribution completion or release permission; consumers retain
-their existing record, digest, identity and current-authority checks.
+有状态工具只保留一个 data home，按四层配置解析；终局形态从声明身份派生。
+一次 CLI 运行一次观测：`plumb::observation`（特性 `observation`）
+记录 `cli.start`，再记录带退出码的 `cli.finish`；
+非零退出时 `<producer>.fault` 角色持有该次运行记下的第一个故障码。
+共享观测只在 start 记录上绑定 Locus 的父链收集器。
+故障是 `'static` 稳定标识（Cookbook 码、目录规则 id 或拒绝种类），
+从不是消息文本、参数或路径。
+每个 `Run` 拥有自己的引擎、上下文与故障。
+`Run::open` 接受产品的 Locus Hook，配置或构造错误不打印；
+禁用或缺失配置返回 `Ok(None)`。
+机器状态可重写：机器写的记录落在工具 data-home 的 state 目录下，
+点名形状版本，拒绝未知版本。
+状态写入落在目标旁并整体替换。
+对受管路径动手需要注册表记录与路径内点名该工具的标记。
+包 subprocess 通过捕获的 `config::Execution` 绑定解析并核验工具。
+匿名公共 bucket GET 使用固定十秒全局截止；
+404 保持为缺失，其余不可读或状态失败为拒绝；
+成功读字节本身不授予真实性或发行许可。
 
 ### Instance
 
-`plumb::instance` and `plumb instance --json` share one instance-identity
-contract. The identifier is an explicit declaration when one exists, otherwise the
-OS-source identity read from the existing SSH Ed25519 public host key. The layers
-are `--instance-id`, then `PLUMB_INSTANCE_ID`, then the root key `instance_id` in
-`PLUMB_HOME/plumb.toml`, then the host key; the cascade declares them and Plumb
-alone owns their precedence. `source.kind` in the unchanged `plumb.instance/v1`
-schema names the winning layer: `argument`, `environment`, `configuration` or
-`ssh-host-key`, with `source.path` only where a file supplied the value.
+`plumb::instance` 与 `plumb instance --json` 共用一份实例身份契约。
+有声明用声明，否则读现有 SSH Ed25519 主机公钥。
+层序为 `--instance-id`、`PLUMB_INSTANCE_ID`、
+`PLUMB_HOME/plumb.toml` 的根键 `instance_id`、主机密钥；
+级联声明它们，优先级只由 Plumb 拥有。
+`plumb.instance/v1` 的 `source.kind` 点名获胜层：
+`argument`、`environment`、`configuration` 或 `ssh-host-key`。
+声明是不要求格式的不透明字符串；
+空值、首尾空白、控制字符或超过 512 字节大声拒绝；
+无效的获胜层从不回退。
+该值标注实例如客户端上下文，不是占有或权威。
+发现属于此处，不属于 workshop 或其他消费者。
 
-A declaration is an opaque string without a required format. An empty value,
-leading or trailing whitespace, a control character or more than 512 bytes refuses
-loudly; an invalid winning layer never falls back to a lower one or to the host
-key, and a blank variable is unset. A declaration does not read or compare the
-host key. Without one, the host key path refuses unavailable or malformed material
-without creating keys or choosing another identity source. Either way the value
-labels an instance like client context, not possession or authority. A host-key
-identifier is shared by every user, profile and session of one OS; a declared one
-is not, because arguments, variables and `plumb.toml` belong to a process or a
-data home, so one OS can present several and a copied file copies its identifier.
-Rotation changes the host-key label and cloning a retained host key retains it;
-declaring the identifier pins it. Discovery belongs here, not in workshop or other
-consumers. The command help owns schema and platform paths.
+### Brand、Lane 与 Windtun
 
-## Non-goals
+Crest 拥有品牌几何、调色与受支持的图像变体。
+显式 `[brand]` 表激活现行源/Guard 消费契约。
+读取器发现 `apps/*` 的 Svelte/Vite 应用，不假定每个应用都叫 web。
+默认 HTML 载体要求实际生成 HTML 中的已注册 `data-crest` 图像。
+`mode="views"` 只限定标准 Design Views 引导。
+Svelte 编译调用必须真实、唯一且无参。
+构建后核验器比较已安装 Crest/Design 文件与正式档案。
+该有界证据不证明任意图像语义、浏览器外观、运行时请求覆盖或全域激活。
 
-Plumb travels to downstream repositories as a CLI. Downstream feedback belongs in Issues here. Wharf alone writes Depot and distribution records. Seatrial owns scene execution. Ectropy owns AST and vocabulary laws. Concord owns Issue delivery and worktree orchestration.
+Schema2 保留选择/操作证据的规范字节。
+Schema3 确认链接一个不可变的原未知、一个不同的新公共 Authorization Reference，
+以及一次精确的已应用变更观测。
+通用类型绑定引用与所供观测；它们不认证授权回执、观测者或现场写入空闲。
+消费者必须在自备权威下独立取回并核验新的公共回执。
 
-## Authorities
+`windtun` 公共声明保持无 services 的 v1 形态。
+最多四个 `[windtun.services.<product>]` 条目走 declaration/v2 与 pass/v2，
+共享已声明执行镜像。
+`windtun check` 选择官方仓库与非稳定标记，
+绑定精确注解 Git 标签、源与清单、现行受保护 Wharf 核验器要求与实际档案字节；
+晋升始终为 false。
+现行范围是 Linux x86_64、已记录的单产品组合与 GHCR 运行时镜像。
+发行语义基础读取现行受保护 Wharf 要求与精确原生审查声明；
+它不在 open、stamp 或 ship 中启用语义门。
+世界绑定审查 v2 把 before、候选与原家族锚点
+作为分开的 snapshot/world 摘要对来命名。
+保留历史检查点绑定原已采纳稳定版、精确仓库、前驱与累积标记/源保留。
 
-- Judged source owns behavior and architecture. GitHub Issues and pull requests own the decisions, scope and acceptance evidence behind changes.
-- Command `--help` owns usage. `plumb cookbook` owns bounded recovery for findings whose remedies require it. Error, status and audit output own current operational evidence.
-- The Depot product Skill is the durable entry point and promise. `release.skill = true` declares its managed delivery.
-- This charter owns repository-specific delivery constraints. Carry judgeable rules in their rule set, configuration details beside their keys and bounded work in its Issue.
-
-`crates/cli/{rules,assets,cookbook,help}` — Plumb's governed resources.
-Released binaries consume `rules/` fail-closed from floating latest Depot
-(`depot.plumb.perish.uk/channels/stable/configurations/latest.json`, cached
-immutably under `PLUMB_HOME/depot/generations/<sha256>`) or Wharf's pinned
-`PLUMB_CONFIGURATION`; unbound development/candidate builds use local
-`crates/cli/rules/` so self-hosting PRs never deadlock on `covered(&held)`.
-`rules/` holds four things and the compiler holds it to them:
-`catalog.toml` says what each rule requires, `taxonomy.toml` the words it is
-filed under, `atoms/` each judgement a mechanism makes, and `suites/` which
-atoms a position selects. An atom is self-contained and names the mechanized
-rule it judges; a suite only selects, by `rule://<atom>/<member>`, and
-carries no assertion of its own. Anything that judges nothing and selects
-nothing is the binary's own and lives in source. `plumb::seat::catalogue!`
-reads that directory where it is carried, refuses every departure from it,
-and emits what `catalog/carried.rs` used to list by hand. A rule that stops
-being judged leaves the catalogue; the commit that removes it says why. Each
-is one file per addressable thing, and the address is the
-path: a rule set is its name, a cookbook entry is the finding that sends you
-there, and long help is the command path, so `plumb release` reads
-`help/release.txt`. Prose an agent reads as contract is carried, never
-inlined in a literal. A debug build alone reads a rule overlay below an
-explicit `PLUMB_HOME`, so tests can exercise a mechanism with rules of their
-own; the overlay moves the rule digest, so a proof made under it never
-verifies against a released binary.
+规则资源在 `crates/cli/{rules,assets,cookbook,help}`。
+已发布二进制 fail-closed 消费浮动最新 Depot
+（缓存在 `PLUMB_HOME/depot/generations/<sha256>`）
+或 Wharf 钉住的 `PLUMB_CONFIGURATION`；
+未绑定的开发/候选构建使用本地 `crates/cli/rules/`，
+避免自托管 PR 在 `covered(&held)` 上死锁。
+`catalog.toml` 说每条规则要求什么，`taxonomy.toml` 说它归档在哪些词下，
+`atoms/` 是机制作出的判断，`suites/` 只按 `rule://<atom>/<member>` 选择、不断言。
+停止被判定的规则离开目录。
+调试构建才在显式 `PLUMB_HOME` 下读规则覆盖；
+覆盖会移动规则摘要，故在其下作出的证明从不能对已发布二进制核验。
 
 ### Gaps
 
-- `crates/lib/src/forge/delivery/kernel.rs` carries the shared squash delivery kernel and qualified native-gate API. The layout has yet to state its seat.
-- `apps/web` is the built Svelte specimen. Its seat declares no anchor, so the requirements for earning an app anchor remain open.
+- `crates/lib/src/forge/delivery/kernel.rs` 携带共享 squash 交付内核与合格原生门 API。布局尚未声明其座位。
+- `apps/web` 是已构建的 Svelte 标本。其座位未声明锚，应用锚的取得条件仍开放。
+
+## Non-goals
+
+Plumb 作为 CLI 旅行到下游仓库。下游反馈以这里的 Issue 为准。Wharf 单独写入 Depot 与发行记录。Seatrial 拥有 scene 执行。Ectropy 拥有 AST 与词汇法律。Concord 拥有 Issue 交付与 worktree 编排。
+
+## Authorities
+
+- 被判定的源拥有行为与架构。GitHub Issue 与 pull request 拥有变更背后的决定、范围与验收证据。
+- 命令 `--help` 拥有用法。`plumb cookbook` 拥有需要补救步骤的 finding 的有界恢复。错误、状态与审计输出拥有当前操作证据。
+- Depot 产品 Skill 是耐久入口与承诺。`release.skill = true` 声明其受管交付。
+- 本章程拥有仓库特定的交付约束。可判定规则放进规则集，配置细节放在键旁，有界工作放进对应 Issue。
+
+`crates/cli/{rules,assets,cookbook,help}` 是 Plumb 的受管资源。散文契约被携带，从不内联进字面量。
 
 ## Verification
 
-Stage the intended tree and run `ectropy .`, which must print `clean`. CI runs the complete repository guard in fail-fast order. Run `cargo test --workspace`, build with `cargo build --bin plumb`, and require zero findings from `./target/debug/plumb doctor .`. Run `runseal :liberte ./target/debug/plumb guard` and `runseal :liberte plumb guard` to verify the staged tree under the candidate and installed authority.
+暂存预定树并运行 `ectropy .`，须打印 `clean`。CI 以 fail-fast 顺序跑完整仓库 Guard。运行 `cargo test --workspace`，用 `cargo build --bin plumb` 构建，并要求 `./target/debug/plumb doctor .` 零 finding。用 `runseal :liberte ./target/debug/plumb guard` 与 `runseal :liberte plumb guard` 在候选权威与已安装权威下核验暂存树。
 
 ## Exit
 
-Split when the bailiwick exceeds the canonical concept budget. Fuse when one concept has two sovereign owners or their boundaries repeatedly evolve in lockstep. Transfer responsibility with its authority and repeatable verification. Retire a capability once its host absorbs it or its transition expires. The canonical conditions are in the [bailiwick charter](https://github.com/PerishLab/.github/blob/main/governance/bailiwick.md#boundary-change).
+封域超出规范概念预算时拆分。一个概念有两个主权所有者、或其边界反复同步演化时融合。转移责任时一并转移权威与可重复核验。宿主吸收某能力或其过渡期满时退役该能力。规范条件见 [封域章程](https://github.com/PerishLab/.github/blob/main/governance/bailiwick.md#boundary-change)。
