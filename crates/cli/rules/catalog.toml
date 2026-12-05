@@ -887,7 +887,7 @@ tags = ["document", "repository"]
 [[rule]]
 id = "document.unstructured-whitelist"
 summary = "Unstructured documents occupy their authorized paths"
-law = "Only the root charter, README, credits, expressly cited root design specification, and expressly cited magic proof manuals are admitted. ARCHITECTURE.md and CLAUDE.md are forbidden."
+law = "Only the root charter, README, credits, expressly cited root design specification, expressly cited magic proof manuals, and expressly cited workshop device, instance, and skill manuals are admitted. ARCHITECTURE.md and CLAUDE.md are forbidden."
 evidence = "Tracked Markdown paths, charter authority references, and the design specification's headings."
 standing = "mechanized"
 owner = "plumb"
