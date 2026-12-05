@@ -73,16 +73,16 @@ impl Repository {
     }
 }
 
-fn strict() -> tempfile::TempDir {
+fn transitional() -> tempfile::TempDir {
     let policy = r#"
 [charter]
-enforcement = "strict"
+enforcement = "transitional"
 
 [whitelist]
-enforcement = "strict"
+enforcement = "transitional"
 
 [index]
-enforcement = "strict"
+enforcement = "transitional"
 active = [".github", "magic", "plumb", "simplex"]
 retired = ["actions"]
 "#;
@@ -94,8 +94,8 @@ mod index;
 #[test]
 fn valid() {
     let repo = Repository::new();
-    let transitional = home();
-    let strict = strict();
+    let transitional = transitional();
+    let strict = home();
     repo.write("plumb.toml", "[identity]\nns = \"plumb\"\n");
     repo.expect(transitional.path(), &[]);
     repo.expect(strict.path(), &[]);
@@ -104,8 +104,8 @@ fn valid() {
 #[test]
 fn malformed() {
     let repo = Repository::new();
-    let transitional = home();
-    let strict = strict();
+    let transitional = transitional();
+    let strict = home();
     repo.write("plumb.toml", "[identity]\nns = \"plumb\"\n");
     for charter in [
         CHARTER.replace("## Exit", "### Exit"),
@@ -147,8 +147,8 @@ fn forbidden() {
 #[test]
 fn design() {
     let repo = Repository::new();
-    let transitional = home();
-    let strict = strict();
+    let transitional = transitional();
+    let strict = home();
     repo.write("plumb.toml", "[identity]\nns = \"plumb\"\n");
     repo.write("README.md", "# Readme\n");
     repo.write("CREDITS.md", "# Credits\n");
@@ -187,7 +187,7 @@ fn design() {
 #[test]
 fn manuals() {
     let repo = Repository::new();
-    let strict = strict();
+    let strict = home();
     repo.write("plumb.toml", "[identity]\nns = \"magic\"\n");
     let charter = CHARTER.replace(
         "Source and help.",
@@ -204,8 +204,8 @@ fn manuals() {
 #[test]
 fn stray() {
     let repo = Repository::new();
-    let transitional = home();
-    let strict = strict();
+    let transitional = transitional();
+    let strict = home();
     repo.write("plumb.toml", "[identity]\nns = \"plumb\"\n");
     repo.write("docs/guide.md", "# Guide\n");
     repo.write("other.MARKDOWN", "# Other\n");

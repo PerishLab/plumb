@@ -1,14 +1,14 @@
 [charter]
 rule = "document.charter-skeleton"
-enforcement = "transitional"
+enforcement = "strict"
 
 [whitelist]
 rule = "document.unstructured-whitelist"
-enforcement = "transitional"
+enforcement = "strict"
 
 [index]
 rule = "document.bailiwick-indexed"
-enforcement = "transitional"
+enforcement = "strict"
 active = [
     ".github", "bagua", "codehull", "concord", "crest", "design", "dynet",
     "ectropy", "ensign", "fleet", "folio", "foundry", "hanlin", "hardrig",
