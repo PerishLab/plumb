@@ -4,7 +4,7 @@
 A tracked Markdown file occupies an unauthorized path or a design specification duplicates the charter or carries a roadmap.
 
 ## Solution
-Keep the charter, README.md, and CREDITS.md at the root. Cite a root DESIGN.md from the charter's Authorities section and keep its contents restricted to the specification. The magic bailiwick can cite companion proof manuals there. Move delivery constraints into the charter and work plans into their native Issues. Remove ARCHITECTURE.md and CLAUDE.md. The charter-skeleton rule handles nested AGENTS.md.
+Keep the charter, README.md, and CREDITS.md at the root. Cite a root DESIGN.md from the charter's Authorities section and keep its contents restricted to the specification. The magic bailiwick can cite companion proof manuals there. The workshop bailiwick may keep Markdown under devices/, instances/, or skills/workshop/ when Authorities cites the exact path or that governed root (devices / devices/, instances / instances/, skills/workshop / skills/workshop/). Move delivery constraints into the charter and work plans into their native Issues. Remove ARCHITECTURE.md and CLAUDE.md. The charter-skeleton rule handles nested AGENTS.md.
 
 ## Evidence
 Review tracked Markdown paths, the charter's Authorities section, and DESIGN.md headings. Run plumb doctor.

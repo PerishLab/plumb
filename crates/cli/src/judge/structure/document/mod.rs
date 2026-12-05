@@ -128,6 +128,11 @@ impl<'a> Tree<'a> {
             {
                 None
             }
+            _ if self.namespace.as_deref() == Some("workshop")
+                && charter.is_some_and(|charter| admits(charter, path)) =>
+            {
+                None
+            }
             _ => Some(finding(
                 mode,
                 &rule::WHITELIST,
@@ -171,6 +176,19 @@ fn banned(leaf: &str) -> bool {
     ["ARCHITECTURE.md", "CLAUDE.md"]
         .iter()
         .any(|banned| leaf.eq_ignore_ascii_case(banned))
+}
+
+fn admits(charter: &charter::Charter<'_>, path: &str) -> bool {
+    let Some((stem, name)) = [
+        ("devices/", "devices"),
+        ("instances/", "instances"),
+        ("skills/workshop/", "skills/workshop"),
+    ]
+    .into_iter()
+    .find(|(stem, _)| path.starts_with(*stem)) else {
+        return false;
+    };
+    charter.cites(path) || charter.cites(stem) || charter.cites(name)
 }
 
 fn text(entry: &Entry) -> Option<&str> {
