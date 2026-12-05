@@ -11,6 +11,7 @@ pub use attachment::{Cargo, Cfworker, Chart, Input, Npm, Oci};
 pub use depot::Depot;
 pub use executable::{Binary, Executable};
 pub use package::{Apk, Deb};
+pub use shape::{Seed, Simplex};
 pub use target::{Target, Windows};
 
 use serde::Deserialize;
@@ -26,6 +27,7 @@ pub struct Spec {
     pub executables: Vec<Executable>,
     pub target: Vec<Target>,
     pub skill: bool,
+    pub simplex: Option<Simplex>,
     pub cargo: Option<Cargo>,
     pub oci: Option<Oci>,
     pub chart: Option<Chart>,
@@ -59,6 +61,7 @@ struct Raw {
     targets: Option<Vec<String>>,
     binary: BTreeMap<String, Binary>,
     skill: bool,
+    simplex: Option<Simplex>,
     cargo: Option<Cargo>,
     oci: Option<Oci>,
     chart: Option<Chart>,
@@ -109,6 +112,7 @@ impl Spec {
             targets,
             binary,
             skill,
+            simplex,
             cargo,
             oci,
             chart,
@@ -135,6 +139,7 @@ impl Spec {
             authority,
             binaries,
             skill,
+            simplex,
             cargo,
             oci,
             chart,
@@ -168,6 +173,10 @@ impl Spec {
     }
 
     fn validate(&self) -> Result<(), String> {
+        if let Some(simplex) = &self.simplex {
+            let _: Option<&Seed> = simplex.seed.values().next();
+            simplex.validate(self)?;
+        }
         let binary = self.binary();
         if !binary {
             self.standalone()?;

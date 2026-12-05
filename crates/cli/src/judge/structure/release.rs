@@ -31,7 +31,9 @@ impl Judge<'_> {
             found.push(Seed::blind(&release::IDENTITY_BOUND, error.clone()));
         }
         spec(&held.release, &mut found);
-        measured(&held.release, &mut found, &observed());
+        if !held.release.widths.is_empty() {
+            measured(&held.release, &mut found, &observed());
+        }
         found
     }
 }
@@ -100,4 +102,29 @@ fn wider(attachment: &str, held: usize, widths: &BTreeMap<String, usize>) -> Opt
             ),
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::judge::finding::Found;
+    use crate::shape::pair::Release;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn simplex() {
+        let release = Release {
+            product: "simplex".into(),
+            attachments: BTreeSet::from(["binary".into(), "simplex".into()]),
+            ..Release::default()
+        };
+        let mut found = Found::new();
+        super::spec(&release, &mut found);
+        let wrong: Vec<&str> = found
+            .iter()
+            .filter(|seed| seed.grade == "out of true")
+            .map(|seed| seed.evidence.as_str())
+            .collect();
+        assert!(wrong.is_empty(), "{wrong:?}");
+        assert!(release.widths.is_empty());
+    }
 }
