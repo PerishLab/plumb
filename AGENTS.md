@@ -53,7 +53,7 @@ Markdown 白名单（根 `README`/`CREDITS`，`DESIGN.md` 须在 Authorities 引
 magic 可引用配套证明手册；workshop 可在 Authorities 引用
 `devices/`、`instances/`、`skills/workshop/` 后保留那些前缀下的 Markdown），
 以及 `[identity]` 封域索引。
-`transitional` 以 `noted` 警告；嵌套 `AGENTS`/`ARCHITECTURE`/`CLAUDE` fail-closed。
+`strict` 阻断态将骨架、白名单与封域索引偏离判为 `out of true`（`transitional` 仅以 `noted` 警告）；嵌套 `AGENTS`/`ARCHITECTURE`/`CLAUDE` 始终 fail-closed。
 Guard 复测稳定物：一次 `guard.packages.rollover` 重试；
 运行中控制位移动发出 `guard.control.rollover`。
 Guard 拥有租约、目标、注册表、前置与绑定；捕获不等于执行。

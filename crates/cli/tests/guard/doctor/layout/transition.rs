@@ -66,6 +66,9 @@ name = ["plumb.toml", "ectropy.toml", "runseal.toml", "locus.toml", "sidecar.tom
 "#;
 
 const MINIMAL: &str = r#"
+[identity]
+ns = "plumb"
+
 [layout]
 
 [[layout.seat]]
@@ -117,6 +120,15 @@ fn grades(json: &serde_json::Value) -> Vec<(String, String)> {
 #[test]
 fn transition() {
     let seat = seated(MINIMAL);
+    std::fs::write(seat.path().join("AGENTS.md"), crate::support::CHARTER).expect("charter");
+    std::fs::remove_dir_all(seat.path().join("charts")).expect("charts");
+    assert!(
+        Command::new("git")
+            .args(["-C", seat.path().to_str().expect("utf8"), "add", "-A"])
+            .status()
+            .expect("git")
+            .success()
+    );
     assert!(write(seat.path(), home()).status.success());
     track(seat.path());
     let before = std::fs::read_to_string(seat.path().join(".plumb/affirmed.toml")).expect("old");

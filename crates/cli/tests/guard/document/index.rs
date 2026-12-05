@@ -1,10 +1,10 @@
-use super::{INDEXED, NOTED, Repository, WRONG, home, strict};
+use super::{INDEXED, NOTED, Repository, WRONG, home, transitional};
 
 #[test]
 fn index() {
     let repo = Repository::new();
-    let transitional = home();
-    let strict = strict();
+    let transitional = transitional();
+    let strict = home();
     repo.git(&[
         "remote",
         "add",
@@ -48,8 +48,8 @@ fn index() {
 #[test]
 fn outside() {
     let repo = Repository::new();
-    let transitional = home();
-    let strict = strict();
+    let transitional = transitional();
+    let strict = home();
     repo.git(&[
         "remote",
         "add",

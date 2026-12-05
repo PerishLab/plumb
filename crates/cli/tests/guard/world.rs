@@ -34,7 +34,8 @@ pub(crate) fn fixture() -> tempfile::TempDir {
 }
 
 pub(crate) fn declare(root: &std::path::Path) {
-    let held = "[[layout.seat]]\npath = \"charts/*\"\nkind = \"retired\"\n\n\
+    let held = "[identity]\nns = \"plumb\"\n\n\
+                [[layout.seat]]\npath = \"charts/*\"\nkind = \"retired\"\n\n\
                 [[layout.seat]]\npath = \"skills/*\"\nkind = \"retired\"\n\n\
                 [[layout.file]]\nname = [\"AGENTS.md\"]\n";
     std::fs::write(root.join("plumb.toml"), held).expect("fixture should declare itself");
