@@ -198,7 +198,7 @@ impl Tree<'_> {
             }
         }
         for name in files {
-            if !names.contains(name) {
+            if !names.contains(name) && !super::document::markdown(name) {
                 found.push(unknown(
                     &law::KNOWN_FILE,
                     format!("file {name} sits in no declared seat; see: plumb cookbook structure.known-file"),

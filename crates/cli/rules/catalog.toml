@@ -874,3 +874,30 @@ evidence = "The carried scope policy, repository identity shared with Guard proo
 standing = "mechanized"
 owner = "plumb"
 tags = ["configuration", "ectropy", "repository"]
+
+[[rule]]
+id = "document.charter-skeleton"
+summary = "The repository carries one canonical root charter"
+law = "Governed repositories carry exactly one root AGENTS.md with a title and seven ordered, nonempty sections. Nested charters are forbidden."
+evidence = "Tracked AGENTS.md paths and the root charter's headings and section bodies."
+standing = "mechanized"
+owner = "plumb"
+tags = ["document", "repository"]
+
+[[rule]]
+id = "document.unstructured-whitelist"
+summary = "Unstructured documents occupy their authorized paths"
+law = "Only the root charter, README, credits, expressly cited root design specification, and expressly cited magic proof manuals are admitted. ARCHITECTURE.md and CLAUDE.md are forbidden."
+evidence = "Tracked Markdown paths, charter authority references, and the design specification's headings."
+standing = "mechanized"
+owner = "plumb"
+tags = ["document", "repository"]
+
+[[rule]]
+id = "document.bailiwick-indexed"
+summary = "Repository identity belongs to the active bailiwick index"
+law = "Governed PerishLab repositories declare an active identity in the bailiwick index. The .github repository may use its origin identity. Retired identities are forbidden."
+evidence = "The repository's declared namespace, GitHub origin, and the active and retired bailiwick entries."
+standing = "mechanized"
+owner = "plumb"
+tags = ["document", "repository"]

@@ -1,0 +1,13 @@
+# document.bailiwick-indexed
+
+## Trigger
+A governed repository uses a retired or unregistered bailiwick identity or a PerishLab repository lacks its required declaration.
+
+## Solution
+Confirm the repository's origin and canonical identity in the PerishLab domain map. Declare that identity as [identity] ns in plumb.toml. The .github repository may derive its identity from origin. Resolve missing or retired entries in the organization governance Issue before changing the carried index.
+
+## Evidence
+Compare the declared namespace and GitHub origin with the active and retired entries in rules/atoms/document.toml. Run plumb doctor.
+
+## EXIT
+Doctor reports no document.bailiwick-indexed finding.

@@ -26,7 +26,15 @@ pub struct Release {
     pub products: BTreeMap<(String, String), usize>,
 }
 
-const SETS: [&str; 6] = ["deps", "limit", "release", "scan", "seat", "structure"];
+const SETS: [&str; 7] = [
+    "deps",
+    "document",
+    "limit",
+    "release",
+    "scan",
+    "seat",
+    "structure",
+];
 
 static POLICY: LazyLock<Result<toml::Table, String>> =
     LazyLock::new(|| table("rules/suites/shape.toml").and_then(shaped));

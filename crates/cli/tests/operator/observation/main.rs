@@ -96,7 +96,8 @@ fn doctor() {
     );
     let home = support::home();
     let tools = tempfile::tempdir().unwrap();
-    std::fs::write(root.join("plumb.toml"), "[workflow.hash.guard]\nplumb=['package.json','pnpm-lock.yaml']\n[[layout.file]]\nname=['AGENTS.md']\nkind='retired'\n[[layout.file]]\nname=['package.json','pnpm-lock.yaml']\n").unwrap();
+    std::fs::write(root.join("plumb.toml"), "[workflow.hash.guard]\nplumb=['package.json','pnpm-lock.yaml']\n[[layout.file]]\nname=['AGENTS.md']\n[[layout.file]]\nname=['package.json','pnpm-lock.yaml']\n").unwrap();
+    std::fs::write(root.join("AGENTS.md"), support::CHARTER).unwrap();
     support::hooks(root);
     std::fs::write(
         root.join("package.json"),
