@@ -6,6 +6,7 @@ mod lock;
 mod metadata;
 mod observation;
 mod qualify;
+mod simplex;
 mod surface;
 
 use std::path::{Path, PathBuf};

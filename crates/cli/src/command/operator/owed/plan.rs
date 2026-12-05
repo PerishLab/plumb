@@ -224,6 +224,41 @@ mod tests {
     }
 
     #[test]
+    fn unskilled() {
+        use crate::command::operator::owed::OBLIGATIONS;
+        use crate::shape::release::Spec;
+        let fixture = tempfile::tempdir().unwrap();
+        let root = fixture.path();
+        std::fs::write(root.join("simplex.toml"), "").unwrap();
+        std::fs::create_dir_all(root.join("apps/simplex")).unwrap();
+        std::fs::write(root.join("apps/simplex/main.sx"), "").unwrap();
+        let spec = Spec::decode(
+            root,
+            "[identity]\nns = \"simplex\"\n[release]\nauthority = \"https://releases.simplex.perish.uk\"\nbinaries = [\"simplex\"]\ntargets = [\"x86_64-unknown-linux-gnu\"]\n[release.simplex]\n",
+            "fixture",
+        )
+        .expect("spec");
+        assert!(!spec.skill);
+        assert!(
+            !OBLIGATIONS
+                .iter()
+                .filter(|held| (held.applies)(&spec))
+                .any(|held| held.name.contains("skill"))
+        );
+        let state = State {
+            distributed: true,
+            rejoined: true,
+            changelog: true,
+            skill: true,
+            closed: false,
+            wants: spec.skill,
+        };
+        let plan = state.plan("v1.0.0", None, None).expect("close");
+        assert!(plan.skill.is_none());
+        assert!(plan.close);
+    }
+
+    #[test]
     fn resolves() {
         let listing =
             "aaa\trefs/tags/v0.1.0^{}\nbbb\trefs/tags/v0.2.0^{}\nccc\trefs/tags/v0.3.0-rc.1^{}\n";
