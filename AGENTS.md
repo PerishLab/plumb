@@ -1,40 +1,20 @@
-# Agents
+# Plumb
 
-Read the canonical [PerishLab delivery governance](https://github.com/PerishLab/.github/blob/main/GOVERNANCE.md)
-at work start and again before delivery or Issue closure. That document owns
-organization-wide Issue, pull-request and acceptance policy; this file keeps
-repository-specific constraints without copying that policy.
+Read the [PerishLab delivery governance](https://github.com/PerishLab/.github/blob/main/GOVERNANCE.md) at work start and again before delivery or Issue closure. It owns organization-wide Issue, pull request and acceptance policy.
 
-This repository is the workshop's living skeleton. `ectropy .` must print
-`clean` before anything lands, and CI runs the complete repository guard in
-explicit fail-fast order. Ectropy has one severity: every finding is an error.
+## Question
 
-Six surfaces answer, and knowing which one to ask is most of knowing this
-repository. The organization-wide division of authority in GOVERNANCE.md is the
-canonical list; this is its local view, naming only the surfaces this repository
-has. **The source** says what a thing does and why it exists; it is the only one
-that cannot be wrong. **`--help`** says how to use it, and covers every command.
-**`plumb cookbook`** says what to do when something fired, and covers only the
-findings whose remedy the finding itself does not give. **The product Skill** is
-the durable entry point and the promise plumb makes to its users;
-`release.skill = true` lodges it on Depot and installs it as a managed seat.
-**Errors, status and audit output** own current operational evidence. **This
-file** says what none of the others can, which is why it is short and why
-anything belonging to them is removed from it on sight. Ask the surface that
-owns the question rather than trusting the nearest prose.
+How can multi-agent sessions keep repository structure, lock and Guard proofs, and release markers true as source and tool authority change? Each product previously paid to implement shared checks and delivery conventions, and each new session had to reconstruct their relationships. Plumb carries one executable skeleton and brings it to each repository. A divergence with an established shape is a defect in the skeleton. A shared practice takes one default once its shape settles, with each product declaring its identity and values.
 
-## The relation
+## Responsibility
 
-plumb holds to the constitution ectropy enforces, and inherits it for shapes.
-If a repository in this ecosystem has no shadow here, plumb owes the shape:
-divergence is an error in the skeleton, never an exception in the repository.
+Plumb owns the `plumb.toml` repository declaration, Doctor's observations, and Guard's staged-tree proof. It carries the rules, Cookbook and assets through Depot, stamps immutable release markers, and dispatches their publication to Wharf. It supplies shared instance identity and the static Windtun and Brand checks.
 
-plumb also absorbs the practices products share. A practice each product writes
-for itself is one plumb has not absorbed yet: plumb owns its single default
-form, and a product declares only its identity and its values. A practice whose
-shape is clear but whose owner is uncertain goes up to plumb, as an Issue here
-or a question to its owner, never into a private copy in the product. A practice
-whose shape is still unsettled stays in the product until it settles.
+The repository is the living specimen of the skeleton. An archetype must be built and published to qualify as a specimen. Describe any unexercised contract explicitly. Ship checks before generators and preserve the removability of each element. Let `plumb::seat` resolve runtime locations and `plumb::seat::resource!` carry compile-time non-rule fallbacks.
+
+## Invariants
+
+### Guard
 
 Guard is a staged-tree proof, not a repository workflow. Plumb carries the
 pre-commit and commit-message hooks in its binary; `configuration install`
@@ -66,89 +46,33 @@ without requiring a standalone `ectropy.toml`. During bailiwick convergence,
 standalone `<tool>.toml` files, refusing fail-closed when both exist in the
 same repository.
 
-Downstream repositories do not get scanned by plumb, and plumb does not know
-they exist. The CLI travels to them: install it, run it in a repository, read
-what it reports. Feedback comes home as issues on this repo. That is the hot
-link, and it is the only one.
+Doctor reports an undeclared repository as blind. Without `plumb.toml`, Guard refuses to prove a staged tree. An undeclared Ectropy policy stays undeclared. Lock binds source, tools, expansions and reviews, and refuses stale, surplus or unknown evidence.
 
-## Layout
+### Delivery
 
-These are the nodes `[layout]` has not converged on. Each leaves this list when a
-seat can state it; nothing belongs here that a seat, a rule, or a verb already
-answers for.
+`crates/lib/src/forge/delivery/kernel.rs` — the narrow `delivery` feature
+prepares and revalidates an exact candidate from caller-supplied Issue and
+pull declarations under released Guard authority, and holds the one squash
+merge contract and its readback that `land` and Concord both run. Only after
+that readback does it delete the branches a delivery pushed, by lease on the
+heads it pushed, and it keeps and names any that moved. It has no
+provider client: callers run its argument vector through their own command.
+Its distinct native-gate API accepts an explicit caller-owned verifier only
+for a source and base without Plumb governance. It binds native evidence to
+the exact source tree and shares topology, candidate construction and squash
+readback with Guarded delivery. Revalidation has two explicit forms:
+`revalidate` re-executes the verifier, and `confirm` repeats every other
+check while asking the gate only to recompute its identity evidence. Native
+evidence names inputs rather than attesting a result, so `confirm` never
+proves a pass on its own; the caller decides where an execution must
+precede a mutation, and only a gate that also implements `Identity` can be
+confirmed. The caller owns native authority admission and gate policy; no
+Plumb CLI switches to native delivery on a missing or invalid Guard proof.
+It is consumed by Concord. The registered `follow` operation observes only
+its automation-owned Auto Issue and pull; ordinary Issue delivery belongs
+to Concord. Repository-only `land` remains a separate explicit surface.
 
-- `crates/lib/src/forge/delivery/kernel.rs` — the narrow `delivery` feature
-  prepares and revalidates an exact candidate from caller-supplied Issue and
-  pull declarations under released Guard authority, and holds the one squash
-  merge contract and its readback that `land` and Concord both run. Only after
-  that readback does it delete the branches a delivery pushed, by lease on the
-  heads it pushed, and it keeps and names any that moved. It has no
-  provider client: callers run its argument vector through their own command.
-  Its distinct native-gate API accepts an explicit caller-owned verifier only
-  for a source and base without Plumb governance. It binds native evidence to
-  the exact source tree and shares topology, candidate construction and squash
-  readback with Guarded delivery. Revalidation has two explicit forms:
-  `revalidate` re-executes the verifier, and `confirm` repeats every other
-  check while asking the gate only to recompute its identity evidence. Native
-  evidence names inputs rather than attesting a result, so `confirm` never
-  proves a pass on its own; the caller decides where an execution must
-  precede a mutation, and only a gate that also implements `Identity` can be
-  confirmed. The caller owns native authority admission and gate policy; no
-  Plumb CLI switches to native delivery on a missing or invalid Guard proof.
-  It is consumed by Concord. The registered `follow` operation observes only
-  its automation-owned Auto Issue and pull; ordinary Issue delivery belongs
-  to Concord. Repository-only `land` remains a separate explicit surface.
-- `crates/cli/{rules,assets,cookbook,help}` — Plumb's governed resources.
-  Released binaries consume `rules/` fail-closed from floating latest Depot
-  (`depot.plumb.perish.uk/channels/stable/configurations/latest.json`, cached
-  immutably under `PLUMB_HOME/depot/generations/<sha256>`) or Wharf's pinned
-  `PLUMB_CONFIGURATION`; unbound development/candidate builds use local
-  `crates/cli/rules/` so self-hosting PRs never deadlock on `covered(&held)`.
-  `rules/` holds four things and the compiler holds it to them:
-  `catalog.toml` says what each rule requires, `taxonomy.toml` the words it is
-  filed under, `atoms/` each judgement a mechanism makes, and `suites/` which
-  atoms a position selects. An atom is self-contained and names the mechanized
-  rule it judges; a suite only selects, by `rule://<atom>/<member>`, and
-  carries no assertion of its own. Anything that judges nothing and selects
-  nothing is the binary's own and lives in source. `plumb::seat::catalogue!`
-  reads that directory where it is carried, refuses every departure from it,
-  and emits what `catalog/carried.rs` used to list by hand. A rule that stops
-  being judged leaves the catalogue; the commit that removes it says why. Each
-  is one file per addressable thing, and the address is the
-  path: a rule set is its name, a cookbook entry is the finding that sends you
-  there, and long help is the command path, so `plumb release` reads
-  `help/release.txt`. Prose an agent reads as contract is carried, never
-  inlined in a literal. A debug build alone reads a rule overlay below an
-  explicit `PLUMB_HOME`, so tests can exercise a mechanism with rules of their
-  own; the overlay moves the rule digest, so a proof made under it never
-  verifies against a released binary.
-- `apps/web` — the Svelte specimen the web shape checks. Its seat declares no
-  anchor, so nothing yet states what an app must carry to earn one.
-
-## Boundaries
-
-- LIVING SPECIMENS ONLY. An archetype held here must be really built and really
-  published, or it is not exercised and will rot exactly like boilerplate. What
-  is described but not run must say so.
-- CHECKING BEFORE SCAFFOLDING. `check` ships before `new`. A generator encodes
-  guesses; a diff harvests facts, and the ecosystem already holds the facts.
-- EVERY ELEMENT STAYS REMOVABLE. Encoding combinations is the point — many
-  choices here are only defensible together, not alone — but no element may
-  become unremovable, or its justification decays from finding to story.
-- NOTHING INVENTS A LOCATION. `plumb::seat` anchors at run time;
-  non-rule fallback resources may use `plumb::seat::resource!` at compile time,
-  so a caller states what it wants rather than where it sits.
-- plumb MUST PASS ITSELF. Running the CLI here has to come back clean, or the
-  relation above does not hold for the one repo that declares it.
-
-## Documents
-
-- Everything a repository knows belongs where it can be judged or where it can be
-  found: in the code, in a rule set, in a note beside the key it is about, or in
-  the Issue that owns the work. A document nobody must read and no
-  mechanism keeps true is the worst of the four.
-
-## Brand
+### Brand
 
 Crest owns brand geometry, palette and supported image variants. The Web specimen
 uses the formal Design adapter and registered plumb product, including its head
@@ -210,7 +134,7 @@ proves neither arbitrary image semantics nor browser appearance, runtime request
 coverage or domain-wide activation. Formal tool distribution, installation and
 real land canaries remain separate rollout evidence.
 
-## Lane evidence
+### Lane
 
 Schema2 selection/operation evidence retains its canonical bytes. Schema3
 confirmation links an immutable original unknown, a distinct new public
@@ -225,7 +149,7 @@ prepared authority, prove current authority/quiescence and order evidence before
 state writes. Authority-specific execution details remain in that consumer's
 public receipt. Source support alone does not qualify an installed consumer.
 
-## Windtun service combinations
+### Windtun
 
 The public declaration retains its v1 shape without services. Up to four explicit
 `[windtun.services.<product>]` entries use declaration/v2 and pass/v2. Each follows
@@ -240,7 +164,7 @@ the reader does not run service code. V2 support alone does not deploy the trust
 Wharf producer or qualify an actual service combination. Those require their own
 source deployment and full published-artifact canary.
 
-## Distribution
+### Distribution
 
 Release semantics foundation reads current protected Wharf requirements and exact
 native review declarations. Its supplied record and frozen world codecs validate
@@ -390,11 +314,6 @@ PerishLab/plumb#509.
   region bound after compilation and before final signing. This is a convergence
   contract, not a claim of completed support: platform retention, optimized
   runtime reads, signing, and consumer acceptance must be proved before release.
-- Doctor never calls a repository true where it read nothing. A repository
-  without plumb.toml declares nothing, so Doctor says that and stands blind
-  rather than clean, which is what Guard already says when it refuses to prove
-  a staged tree there. An undeclared ectropy policy reads as undeclared too,
-  not as limits of zero.
 - A release line is opened by `release open` and closed by `release close`;
   a stable marker leaves obligations that are paid before the next marker:
   its distribution completed (`ship dispatch`, read from wharf's
@@ -449,14 +368,6 @@ PerishLab/plumb#509.
   affected work. Measure the complete delivery path, including preparation,
   queueing, and readback; cache hits alone do not prove efficient delivery.
 
-The verbs are `plumb release --help`, `plumb ship --help`, and
-`plumb depot --help`. The laws are
-`plumb rule list --namespace release`; they state the product surface, marker
-and ship boundary, the seats a stable label may take, and the isolation every
-non-stable release owes. Why the contract has this shape, and
-every decision that put it there, is in the Issues and pull requests that
-changed it.
-
 Historical family inspection authenticates complete adoption/transition chains,
 reconstructs every formal frame, retained reservation and world-bound review,
 and repeats those inputs before returning. Z preserves its initial X.Y anchor;
@@ -487,13 +398,32 @@ ordinary prospective Request assessment retains its complete inventory. Historic
 reconciliation grants no original release-compliance, candidate-admission or
 publication permission. PerishLab/plumb#656 records the explicit user decision.
 
-## Commitments
+Stable family selection has a separate canonical record and fixed discovery.
+A separately retained inception binds the first selection; lost discovery never
+authorizes a different first branch. Its dedicated native role authenticates selection origin, while current selection
+also reconstructs the family, authenticated predecessor sequence and retained
+history against the caller's expected original root. Predecessors must stay on
+the selected branch and advance stable. The latest retained stable must still
+exist at its exact live source; deleting a tag cannot authorize older selection.
+Current reservations may extend the selection's bound checkpoint. Repeated source,
+material, history, inventory, discovery and authority checks refuse movement.
+Nomination authenticates its observed family, never its supplied native fields or
+conditional update. The producer owns protected predecessor observation, CAS and
+unknown-write recovery; source data and public absence prove no writer authority.
+These metadata facts do not admit prospective releases or activate a scope.
 
-These bind how Plumb is written rather than what a repository carries, so no
-tree answers them and the catalogue does not hold them. Each is absorbed, being
-absorbed, or Plumb's own.
+Family, transition and current-selection inspection share reads only within one
+operation. Every distinct method/address/limit is freshly reobserved before a
+result escapes, in last-use order so final discovery and authority checks remain
+at the end. Any changed bytes, presence or image identity refuse; unreadable
+evidence and exhausted bounds stay unknown. Each observation admits 1024 entries,
+128 MiB including addresses and 600 seconds checked around each transport call.
+Nested checks share their enclosing reads but never escape its final confirmation.
+No observation survives the operation, retries a failure or grants publication.
 
-Absorbed; every product inherits them:
+### Configuration and observation
+
+Every product inherits these constraints.
 
 - A repository names its product once, as `[identity] ns` in `plumb.toml`,
   equal to the repository name. Release, doctor and every later identity read
@@ -511,8 +441,7 @@ Absorbed; every product inherits them:
   never own that completion. Locus owns its semantic Context and observation
   records. The global observation Run selection remains a separate policy.
 
-Being absorbed; plumb owns the end form, and no product invents its own
-meanwhile:
+Plumb owns the end form for these shared practices.
 
 - A stateful tool keeps one data home, resolved as ordinary four-layer
   configuration. The end form derives it from a declared identity, such as
@@ -567,7 +496,7 @@ meanwhile:
   Authenticated reads use a separately scoped reader and its token file.
 
 
-Plumb's own; a product may adopt the exports but is not judged against them:
+Plumb applies these constraints to its own implementation. Products may adopt the exports.
 
 - Machine state may be rewritten. Machine-written records live below the tool's
   data-home state directory, name their shape version, and refuse a version
@@ -586,30 +515,7 @@ alternate authority or evidence substitution. A successful byte read alone grant
 no authenticity, distribution completion or release permission; consumers retain
 their existing record, digest, identity and current-authority checks.
 
-Stable family selection has a separate canonical record and fixed discovery.
-A separately retained inception binds the first selection; lost discovery never
-authorizes a different first branch. Its dedicated native role authenticates selection origin, while current selection
-also reconstructs the family, authenticated predecessor sequence and retained
-history against the caller's expected original root. Predecessors must stay on
-the selected branch and advance stable. The latest retained stable must still
-exist at its exact live source; deleting a tag cannot authorize older selection.
-Current reservations may extend the selection's bound checkpoint. Repeated source,
-material, history, inventory, discovery and authority checks refuse movement.
-Nomination authenticates its observed family, never its supplied native fields or
-conditional update. The producer owns protected predecessor observation, CAS and
-unknown-write recovery; source data and public absence prove no writer authority.
-These metadata facts do not admit prospective releases or activate a scope.
-
-Family, transition and current-selection inspection share reads only within one
-operation. Every distinct method/address/limit is freshly reobserved before a
-result escapes, in last-use order so final discovery and authority checks remain
-at the end. Any changed bytes, presence or image identity refuse; unreadable
-evidence and exhausted bounds stay unknown. Each observation admits 1024 entries,
-128 MiB including addresses and 600 seconds checked around each transport call.
-Nested checks share their enclosing reads but never escape its final confirmation.
-No observation survives the operation, retries a failure or grants publication.
-
-## OS Instance Source
+### Instance
 
 `plumb::instance` and `plumb instance --json` share one instance-identity
 contract. The identifier is an explicit declaration when one exists, otherwise the
@@ -633,3 +539,52 @@ data home, so one OS can present several and a copied file copies its identifier
 Rotation changes the host-key label and cloning a retained host key retains it;
 declaring the identifier pins it. Discovery belongs here, not in workshop or other
 consumers. The command help owns schema and platform paths.
+
+## Non-goals
+
+Plumb travels to downstream repositories as a CLI. Downstream feedback belongs in Issues here. Wharf alone writes Depot and distribution records. Seatrial owns scene execution. Ectropy owns AST and vocabulary laws. Concord owns Issue delivery and worktree orchestration.
+
+## Authorities
+
+- Judged source owns behavior and architecture. GitHub Issues and pull requests own the decisions, scope and acceptance evidence behind changes.
+- Command `--help` owns usage. `plumb cookbook` owns bounded recovery for findings whose remedies require it. Error, status and audit output own current operational evidence.
+- The Depot product Skill is the durable entry point and promise. `release.skill = true` declares its managed delivery.
+- This charter owns repository-specific delivery constraints. Carry judgeable rules in their rule set, configuration details beside their keys and bounded work in its Issue.
+
+`crates/cli/{rules,assets,cookbook,help}` — Plumb's governed resources.
+Released binaries consume `rules/` fail-closed from floating latest Depot
+(`depot.plumb.perish.uk/channels/stable/configurations/latest.json`, cached
+immutably under `PLUMB_HOME/depot/generations/<sha256>`) or Wharf's pinned
+`PLUMB_CONFIGURATION`; unbound development/candidate builds use local
+`crates/cli/rules/` so self-hosting PRs never deadlock on `covered(&held)`.
+`rules/` holds four things and the compiler holds it to them:
+`catalog.toml` says what each rule requires, `taxonomy.toml` the words it is
+filed under, `atoms/` each judgement a mechanism makes, and `suites/` which
+atoms a position selects. An atom is self-contained and names the mechanized
+rule it judges; a suite only selects, by `rule://<atom>/<member>`, and
+carries no assertion of its own. Anything that judges nothing and selects
+nothing is the binary's own and lives in source. `plumb::seat::catalogue!`
+reads that directory where it is carried, refuses every departure from it,
+and emits what `catalog/carried.rs` used to list by hand. A rule that stops
+being judged leaves the catalogue; the commit that removes it says why. Each
+is one file per addressable thing, and the address is the
+path: a rule set is its name, a cookbook entry is the finding that sends you
+there, and long help is the command path, so `plumb release` reads
+`help/release.txt`. Prose an agent reads as contract is carried, never
+inlined in a literal. A debug build alone reads a rule overlay below an
+explicit `PLUMB_HOME`, so tests can exercise a mechanism with rules of their
+own; the overlay moves the rule digest, so a proof made under it never
+verifies against a released binary.
+
+### Gaps
+
+- `crates/lib/src/forge/delivery/kernel.rs` carries the shared squash delivery kernel and qualified native-gate API. The layout has yet to state its seat.
+- `apps/web` is the built Svelte specimen. Its seat declares no anchor, so the requirements for earning an app anchor remain open.
+
+## Verification
+
+Stage the intended tree and run `ectropy .`, which must print `clean`. CI runs the complete repository guard in fail-fast order. Run `cargo test --workspace`, build with `cargo build --bin plumb`, and require zero findings from `./target/debug/plumb doctor .`. Run `runseal :liberte ./target/debug/plumb guard` and `runseal :liberte plumb guard` to verify the staged tree under the candidate and installed authority.
+
+## Exit
+
+Split when the bailiwick exceeds the canonical concept budget. Fuse when one concept has two sovereign owners or their boundaries repeatedly evolve in lockstep. Transfer responsibility with its authority and repeatable verification. Retire a capability once its host absorbs it or its transition expires. The canonical conditions are in the [bailiwick charter](https://github.com/PerishLab/.github/blob/main/governance/bailiwick.md#boundary-change).

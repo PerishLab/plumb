@@ -1,0 +1,13 @@
+# document.charter-skeleton
+
+## Trigger
+The tracked root charter is missing or deviates from the canonical skeleton, or a nested AGENTS.md claims local authority.
+
+## Solution
+Keep one tracked AGENTS.md at the repository root and move repository-specific constraints there. Start with one titled H1. Write these seven nonempty H2 sections in order: Question, Responsibility, Invariants, Non-goals, Authorities, Verification, Exit. Use H3 and deeper headings for subdivisions.
+
+## Evidence
+Review tracked AGENTS.md paths and run plumb doctor. Headings inside fenced code examples are ignored.
+
+## EXIT
+Doctor reports no document.charter-skeleton finding.

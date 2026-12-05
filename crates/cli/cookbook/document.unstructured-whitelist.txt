@@ -1,0 +1,13 @@
+# document.unstructured-whitelist
+
+## Trigger
+A tracked Markdown file occupies an unauthorized path or a design specification duplicates the charter or carries a roadmap.
+
+## Solution
+Keep the charter, README.md, and CREDITS.md at the root. Cite a root DESIGN.md from the charter's Authorities section and keep its contents restricted to the specification. The magic bailiwick can cite companion proof manuals there. Move delivery constraints into the charter and work plans into their native Issues. Remove ARCHITECTURE.md and CLAUDE.md. The charter-skeleton rule handles nested AGENTS.md.
+
+## Evidence
+Review tracked Markdown paths, the charter's Authorities section, and DESIGN.md headings. Run plumb doctor.
+
+## EXIT
+Doctor reports no document.unstructured-whitelist finding.

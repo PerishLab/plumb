@@ -36,8 +36,15 @@ pub(crate) fn fixture() -> tempfile::TempDir {
 pub(crate) fn declare(root: &std::path::Path) {
     let held = "[[layout.seat]]\npath = \"charts/*\"\nkind = \"retired\"\n\n\
                 [[layout.seat]]\npath = \"skills/*\"\nkind = \"retired\"\n\n\
-                [[layout.file]]\nname = [\"AGENTS.md\"]\nkind = \"retired\"\n";
+                [[layout.file]]\nname = [\"AGENTS.md\"]\n";
     std::fs::write(root.join("plumb.toml"), held).expect("fixture should declare itself");
+    std::fs::write(root.join("AGENTS.md"), super::support::CHARTER).expect("fixture charter");
+    let status = Command::new("git")
+        .current_dir(root)
+        .args(["add", "AGENTS.md"])
+        .status()
+        .expect("stage fixture charter");
+    assert!(status.success());
 }
 
 pub(crate) fn run(args: &[&str]) -> String {

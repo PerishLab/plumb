@@ -1,0 +1,20 @@
+[charter]
+rule = "document.charter-skeleton"
+enforcement = "transitional"
+
+[whitelist]
+rule = "document.unstructured-whitelist"
+enforcement = "transitional"
+
+[index]
+rule = "document.bailiwick-indexed"
+enforcement = "transitional"
+active = [
+    ".github", "bagua", "codehull", "concord", "crest", "design", "dynet",
+    "ectropy", "ensign", "fleet", "folio", "foundry", "hanlin", "hardrig",
+    "hardwear", "images", "ironbed", "keel", "locus", "magic", "manifests",
+    "noema", "osistack", "plectron", "plumb", "portfolio", "posta", "radicula",
+    "runseal", "santi", "seatrial", "secrets", "sidecar", "simplex", "stim",
+    "trawl", "wharf", "workshop",
+]
+retired = ["actions"]

@@ -6,6 +6,7 @@ use crate::shape;
 use std::collections::BTreeSet;
 
 mod collaboration;
+mod document;
 mod family;
 pub(crate) mod layout;
 mod policy;
@@ -55,6 +56,7 @@ impl Structure<'_> {
         }
         if self.declared() {
             found.extend(layout::judge(&held.layout));
+            found.extend(document::judge(&held.layout));
         } else {
             for name in &held.dirs {
                 if !set::current().dirs.contains(name) {

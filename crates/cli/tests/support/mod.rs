@@ -9,6 +9,49 @@ mod bucket;
 pub use bucket::Bucket;
 use std::path::Path;
 
+#[allow(dead_code)]
+pub(crate) const CHARTER: &str = "# Specimen
+
+## Question
+
+Question body.
+
+## Responsibility
+
+Responsibility body.
+
+## Invariants
+
+### Details
+
+````markdown
+```
+# Hidden
+## Hidden
+````
+
+~~~~
+~~~
+## Hidden
+~~~~
+
+## Non-goals
+
+Non-goals body.
+
+## Authorities
+
+Source and help.
+
+## Verification
+
+Verification body.
+
+## Exit
+
+Exit body.
+";
+
 const WIDTHS: &str = r#"{"cargo":2,"npm":1}"#;
 
 #[allow(dead_code)]

@@ -2,6 +2,7 @@ use super::model::Rule;
 
 pub mod config;
 pub mod dispatch;
+pub mod document;
 mod domain;
 pub mod env;
 pub mod release;
@@ -38,6 +39,7 @@ pub(super) fn mechanisms() -> Vec<&'static str> {
     [
         config::mechanisms(),
         dispatch::mechanisms(),
+        document::mechanisms(),
         env::mechanisms(),
         structure::mechanisms(),
         deps::mechanisms(),
