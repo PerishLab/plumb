@@ -143,12 +143,8 @@ fn bootstrap(spec: &Spec) -> Result<(), String> {
     if !spec.binaries.iter().any(|name| name == "simplex") {
         return Err("[release.simplex] bootstrap requires binary simplex".into());
     }
-    const ERROR: &str = "[release.simplex] bootstrap requires lemmas/compiler/cli/process.sx";
-    let path = walked(
-        &spec.root,
-        &["lemmas", "compiler", "cli", "process.sx"],
-        ERROR,
-    )?;
+    const ERROR: &str = "[release.simplex] bootstrap requires lemmas/cli/process.sx";
+    let path = walked(&spec.root, &["lemmas", "cli", "process.sx"], ERROR)?;
     regular(&path, ERROR)
 }
 
