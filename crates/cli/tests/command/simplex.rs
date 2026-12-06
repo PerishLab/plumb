@@ -25,8 +25,8 @@ fn plant(root: &Path) {
     std::fs::write(root.join("simplex.toml"), "").unwrap();
     std::fs::create_dir_all(root.join("apps/simplex")).unwrap();
     std::fs::write(root.join("apps/simplex/main.sx"), "").unwrap();
-    std::fs::create_dir_all(root.join("lemmas/compiler/cli")).unwrap();
-    std::fs::write(root.join("lemmas/compiler/cli/process.sx"), "").unwrap();
+    std::fs::create_dir_all(root.join("lemmas/cli")).unwrap();
+    std::fs::write(root.join("lemmas/cli/process.sx"), "").unwrap();
     std::fs::write(root.join("CHANGELOG.md"), "notes\n").unwrap();
     std::fs::write(
         root.join("plumb.toml"),

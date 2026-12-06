@@ -140,7 +140,7 @@ mod tests {
         std::fs::create_dir_all(root.join("apps/simplex")).unwrap();
         std::fs::write(root.join("apps/simplex/main.sx"), "").unwrap();
         if lemmas {
-            let path = root.join("lemmas/compiler/cli");
+            let path = root.join("lemmas/cli");
             std::fs::create_dir_all(&path).unwrap();
             std::fs::write(path.join("process.sx"), "").unwrap();
         } else {
@@ -252,7 +252,7 @@ mod tests {
         refused(
             root,
             &format!("{HEAD}[release.simplex]\nbootstrap = true\n"),
-            "bootstrap requires lemmas/compiler/cli/process.sx",
+            "bootstrap requires lemmas/cli/process.sx",
         );
         std::fs::create_dir_all(root.join("apps/other")).unwrap();
         std::fs::write(root.join("apps/other/main.sx"), "").unwrap();
