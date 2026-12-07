@@ -1,4 +1,4 @@
-use super::super::workflow::tree::Tree;
+use super::super::workflow::{simplex, tree::Tree};
 pub(super) use super::super::world::{digest, execution};
 use super::{Selection, action::Binding, environment, tree::Index};
 use crate::command::cache::transport::Carrier;
@@ -101,24 +101,21 @@ impl Prepared {
                 env = super::environment::managed(env, seat)?;
             }
             let mut execution = super::world::execution(&item.name, env, &index.root, &programs)?;
-            let input = if item.name == "guard/simplex" {
-                super::super::workflow::simplex::bind(&captured, input, &execution)?
-            } else {
-                protection
-                    .as_ref()
-                    .map(|h| h.bind(&item.name, &input))
-                    .unwrap_or(input)
+            let input = match (item.name.as_str(), &protection) {
+                ("guard/simplex", _) => simplex::bind(&captured, input, &mut execution)?,
+                (_, Some(held)) => held.bind(&item.name, &input),
+                _ => input,
             };
             let mut material = None;
-            let hash = |execution: Option<&plumb::config::Execution>| {
+            let hash = |execution: &plumb::config::Execution| {
                 let bound = Binding {
-                    execution,
+                    execution: Some(execution),
                     probes: &probes,
                 };
                 digest(&item.name, &input, &item.commands, &bound)
             };
             if matches!(item.name.as_str(), "guard/plumb" | "guard/ectropy") {
-                material = Some(hash(Some(&execution))?.material);
+                material = Some(hash(&execution)?.material);
                 let mut env = execution.environment;
                 if item.name == "guard/plumb" {
                     env = environment::observed(env, observation.as_ref())?;
@@ -129,8 +126,10 @@ impl Prepared {
                 }
                 execution.environment = env;
             }
-            let execution = Some(std::sync::Arc::new(execution));
-            let world = hash(execution.as_deref())?;
+            let world = match item.name.as_str() {
+                "guard/simplex" => execution.portable(hash),
+                _ => hash(&execution),
+            }?;
             let proof = plumb::guard::Action {
                 name: item.name,
                 input,
@@ -143,7 +142,7 @@ impl Prepared {
                 proof,
                 commands: item.commands,
                 exclusions,
-                execution,
+                execution: Some(std::sync::Arc::new(execution)),
             };
             super::cargo::register(&mut checks, protection.as_ref(), &depot, check)?;
         }

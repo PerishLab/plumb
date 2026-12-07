@@ -1,4 +1,5 @@
 use super::Spec;
+use crate::shape::workflow::coordinate::dotted;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -17,6 +18,7 @@ impl Spec {
             self.cfworker.is_some(),
             self.deb.is_some(),
             self.apk.is_some(),
+            self.simplex.as_ref().is_some_and(Simplex::declared),
         ]
         .into_iter()
         .any(|held| held)
@@ -56,6 +58,8 @@ impl Spec {
 pub struct Simplex {
     pub bootstrap: bool,
     pub seed: BTreeMap<String, Seed>,
+    pub registry: Option<String>,
+    pub lemmas: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -73,14 +77,57 @@ const NATIVE: [&str; 3] = [
 
 impl Simplex {
     pub fn validate(&self, spec: &Spec) -> Result<(), String> {
-        if !spec.binary() {
-            return Err("[release.simplex] requires at least one declared binary".into());
-        }
         mixed(spec)?;
         regular(
             &spec.root.join("simplex.toml"),
             "[release.simplex] requires a regular simplex.toml",
         )?;
+        self.lemmas(&spec.root)?;
+        if spec.binary() {
+            return self.programs(spec);
+        }
+        if !self.declared() {
+            return Err("[release.simplex] requires at least one declared binary or lemma".into());
+        }
+        if self.bootstrap || !self.seed.is_empty() {
+            return Err("[release.simplex] bootstrap and seed require declared binaries".into());
+        }
+        Ok(())
+    }
+
+    fn declared(&self) -> bool {
+        self.lemmas.as_ref().is_some_and(|list| !list.is_empty())
+    }
+
+    fn lemmas(&self, root: &Path) -> Result<(), String> {
+        if !self.declared() {
+            return if self.registry.is_some() {
+                Err("[release.simplex] registry requires non-empty lemmas".into())
+            } else {
+                Ok(())
+            };
+        }
+        let name = self.registry.as_deref().unwrap_or("perish");
+        if name != "perish" {
+            return Err(format!("[release.simplex] unsupported registry {name}"));
+        }
+        let mut seen = BTreeSet::new();
+        for seat in self.lemmas.as_deref().unwrap_or_default() {
+            if !dotted(seat) {
+                return Err(format!("[release.simplex] invalid lemma name {seat:?}"));
+            }
+            if !seen.insert(seat) {
+                return Err(format!("[release.simplex] duplicate lemma {seat}"));
+            }
+            let error =
+                format!("[release.simplex] lemma {seat} requires lemmas/{seat}/simplex.toml");
+            let path = walked(root, &["lemmas", seat, "simplex.toml"], &error)?;
+            regular(&path, &error)?;
+        }
+        Ok(())
+    }
+
+    fn programs(&self, spec: &Spec) -> Result<(), String> {
         folder(&spec.root.join("apps"), "[release.simplex] requires apps")?;
         for binary in &spec.binaries {
             program(&spec.root, binary)?;

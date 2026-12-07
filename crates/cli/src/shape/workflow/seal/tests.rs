@@ -1,0 +1,129 @@
+use super::{Coordinate, Seal, hydrate};
+use std::cell::RefCell;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const ORIGIN: &str = "https://fixture.invalid";
+const SOURCE: &[u8] = b"source archive";
+const API: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const ABI: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+fn coordinate(name: &str) -> Coordinate {
+    Coordinate {
+        scope: "perish".into(),
+        name: name.into(),
+        version: "0.1.0".into(),
+        channel: "stable".into(),
+    }
+}
+
+fn seal(name: &str, nested: &str) -> String {
+    let digest = plumb::depot::sha(SOURCE);
+    format!(
+        "schema = 'simplex.seal/v1'\nscope = 'perish'\nname = '{name}'\nversion = '0.1.0'\nchannel = 'stable'\nsource = '{digest}'\napi = '{API}'\nabi = '{ABI}'\n{nested}"
+    )
+}
+
+fn lock(name: &str, api: &str) -> String {
+    let digest = plumb::depot::sha(SOURCE);
+    format!(
+        "[[dependencies]]\nalias = '{name}'\nscope = 'perish'\nname = '{name}'\nversion = '0.1.0'\nchannel = 'stable'\nsource = '{digest}'\napi = '{api}'\nabi = '{ABI}'\n"
+    )
+}
+
+fn parcel(home: &Path, name: &str) -> PathBuf {
+    home.join("store").join(coordinate(name).display())
+}
+
+fn cached(home: &Path, name: &str, nested: &str) {
+    let dir = parcel(home, name);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("seal.toml"), seal(name, nested)).unwrap();
+    fs::write(dir.join("source.tar"), SOURCE).unwrap();
+}
+
+#[test]
+fn transitive() {
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    cached(home, "outer", &lock("inner", API));
+    let targets = [coordinate("outer")];
+    let requests = RefCell::new(Vec::new());
+    hydrate(home, &targets, ORIGIN, |url| {
+        requests.borrow_mut().push(url.to_string());
+        match url.strip_prefix(ORIGIN).unwrap() {
+            "/perish/inner/0.1.0/stable/seal.toml" => Ok(Some(seal("inner", "").into_bytes())),
+            "/perish/inner/0.1.0/stable/source.tar" => Ok(Some(SOURCE.to_vec())),
+            _ => panic!("unexpected request {url}"),
+        }
+    })
+    .unwrap();
+    assert_eq!(requests.into_inner().len(), 2);
+    let verified = Seal::verify(home, &targets).unwrap();
+    assert_eq!(verified.len(), 2);
+    assert_eq!(
+        fs::read(parcel(home, "inner").join("source.tar")).unwrap(),
+        SOURCE
+    );
+    hydrate(home, &targets, ORIGIN, |url| {
+        panic!("unexpected request {url}")
+    })
+    .unwrap();
+}
+
+#[test]
+fn retry() {
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let dir = parcel(home, "outer");
+    let targets = [coordinate("outer")];
+    let error = hydrate(home, &targets, ORIGIN, |url| {
+        Ok(Some(if url.ends_with("seal.toml") {
+            seal("outer", "").into_bytes()
+        } else {
+            b"tampered".to_vec()
+        }))
+    })
+    .unwrap_err();
+    assert!(error.contains("source.tar digest mismatch"));
+    assert!(!dir.join("seal.toml").exists());
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("source.tar"), SOURCE).unwrap();
+    hydrate(home, &targets, ORIGIN, |url| {
+        Ok(Some(if url.ends_with("seal.toml") {
+            seal("outer", "").into_bytes()
+        } else {
+            SOURCE.to_vec()
+        }))
+    })
+    .unwrap();
+    assert_eq!(Seal::verify(home, &targets).unwrap().len(), 1);
+    fs::write(dir.join("source.tar"), b"tampered").unwrap();
+    let error = hydrate(home, &targets, ORIGIN, |url| {
+        panic!("unexpected request {url}")
+    })
+    .unwrap_err();
+    assert!(error.contains("source.tar digest mismatch"));
+}
+
+#[test]
+fn pinned() {
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let targets = [coordinate("outer")];
+    let error = hydrate(home, &targets, ORIGIN, |url| {
+        let bytes = match url.strip_prefix(ORIGIN).unwrap() {
+            "/perish/outer/0.1.0/stable/seal.toml" => {
+                seal("outer", &lock("inner", ABI)).into_bytes()
+            }
+            "/perish/inner/0.1.0/stable/seal.toml" => seal("inner", "").into_bytes(),
+            _ => SOURCE.to_vec(),
+        };
+        Ok(Some(bytes))
+    })
+    .unwrap_err();
+    assert!(error.contains("disagrees with its pinned seal"));
+    for name in ["outer", "inner"] {
+        assert!(!parcel(home, name).join("seal.toml").exists());
+    }
+}
