@@ -247,6 +247,9 @@ impl Attempt<'_> {
 
     fn commands(&self, index: &Index, check: &Check) -> Result<Option<String>, String> {
         let name = &check.proof.name;
+        let _clean = (name == "guard/simplex")
+            .then(|| super::super::workflow::simplex::Guard::enter(&index.root))
+            .transpose()?;
         let execution = tree::Execution {
             execution: check.execution.as_deref(),
             observation: crate::observation::bind("check", name),
@@ -255,10 +258,11 @@ impl Attempt<'_> {
             let result = tree::execute(&index.root, command, &execution);
             tree::unchanged(index)?;
             let Err(error) = result else { continue };
-            if self.proof.latest && name == "guard/plumb" {
-                return Ok(Some(error));
-            }
-            return Err(error);
+            return if self.proof.latest && name == "guard/plumb" {
+                Ok(Some(error))
+            } else {
+                Err(error)
+            };
         }
         Ok(None)
     }

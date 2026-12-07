@@ -60,6 +60,7 @@ fn tools(name: &str) -> &'static [&'static str] {
     match name {
         "guard/rust" | "guard/test" => &["cargo", "rustc"],
         "guard/web" => &["node", "pnpm"],
+        "guard/simplex" => &["simplex"],
         "guard/ectropy" => &["ectropy"],
         "guard/plumb" => &["plumb"],
         _ => &[],

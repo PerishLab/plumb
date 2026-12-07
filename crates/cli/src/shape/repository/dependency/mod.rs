@@ -19,6 +19,7 @@ pub struct Dependencies {
     pub direct: Vec<(String, String)>,
     pub unread: Vec<String>,
     pub locked: bool,
+    pub simplex: crate::shape::workflow::simplex::Evidence,
 }
 
 impl Dependencies {
@@ -42,6 +43,8 @@ pub fn read(root: &Path) -> Dependencies {
     let mut found = cargo::read(root, set::CARGO.registry, set::CARGO.index);
     (found.direct, found.unread) = direct::Workspace(root).read();
     npm::read(root, &mut found);
+    found.simplex =
+        crate::shape::workflow::simplex::Evidence::read(root, &set::current().simplex.locks);
     found.normalize();
     found
 }

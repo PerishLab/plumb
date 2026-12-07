@@ -11,4 +11,5 @@ rules! {
     MARKER_DISTRIBUTED => "release.marker-distributed",
     MARKER_ORDERED => "release.marker-ordered",
     IDENTITY_BOUND => "release.identity-bound",
+    SIMPLEX_SEAL_BOUNDARY => "release.simplex-seal-boundary",
 }

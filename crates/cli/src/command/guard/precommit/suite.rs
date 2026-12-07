@@ -31,12 +31,14 @@ impl Catalog<'_> {
         let paths: Vec<_> = tree.paths().collect();
         if held.keys.is_empty() {
             let ectropy = crate::shape::workflow::governed(manifest.as_deref(), &paths);
-            held.keys = crate::shape::workflow::inferred(
-                tree.has("Cargo.toml"),
-                tree.has("pnpm-lock.yaml"),
-                tree.has("plumb.toml"),
+            let simplex = super::super::workflow::simplex::workspace(tree)?;
+            held.keys = crate::shape::workflow::inferred(crate::shape::workflow::Surface {
+                cargo: tree.has("Cargo.toml"),
+                pnpm: tree.has("pnpm-lock.yaml"),
+                simplex,
+                plumb: tree.has("plumb.toml"),
                 ectropy,
-            )
+            })
             .keys;
         }
         held.validate()?;
@@ -78,6 +80,7 @@ impl Catalog<'_> {
             ],
             "guard/test" => vec![line("cargo test --locked")],
             "guard/web" => web(tree)?,
+            "guard/simplex" => simplex(tree),
             "guard/plumb" if product == "plumb" => {
                 vec![line("cargo run --quiet --locked --bin plumb -- doctor .")]
             }
@@ -130,6 +133,18 @@ fn web(tree: &Tree) -> Result<Vec<Vec<String>>, String> {
         held.push(vec!["pnpm".into(), "--filter".into(), site, "build".into()]);
     }
     Ok(held)
+}
+
+fn simplex(tree: &Tree) -> Vec<Vec<String>> {
+    let mut held = vec![vec!["simplex".into(), "build".into()]];
+    if tree.has("tools/guard.sx") {
+        held.push(vec![
+            "simplex".into(),
+            "run".into(),
+            "tools/guard.sx".into(),
+        ]);
+    }
+    held
 }
 
 fn manifest(path: &str) -> bool {
@@ -222,6 +237,7 @@ pub(super) fn operation(name: &str) -> &'static str {
         "guard/lock" => "guard.lock",
         "guard/test" => "guard.test",
         "guard/web" => "guard.web",
+        "guard/simplex" => "guard.simplex",
         "guard/plumb" => "guard.plumb",
         "guard/ectropy" => "guard.ectropy",
         _ => "guard.action",

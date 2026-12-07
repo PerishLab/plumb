@@ -7,7 +7,14 @@ pub struct Rules {
     pub retired: Vec<(String, String)>,
     pub blacklist: BTreeSet<String>,
     pub refused: BTreeSet<String>,
+    pub simplex: Simplex,
     pub release: Release,
+}
+
+pub struct Simplex {
+    pub scopes: BTreeSet<String>,
+    pub channel: String,
+    pub locks: BTreeSet<String>,
 }
 
 pub struct Cargo {
@@ -146,12 +153,14 @@ fn build() -> Result<Rules, String> {
         deps.get("loader").and_then(|held| held.get("refused")),
         "loader.refused",
     )?;
+    let simplex = simplex(deps.get("simplex"))?;
     Ok(Rules {
         dirs: members(&structure, "dir"),
         lanes: members(&structure, "lane"),
         retired,
         blacklist,
         refused,
+        simplex,
         release: Release {
             ceiling: ceiling(&release)?,
             permitted: counted(&release, "permitted"),
@@ -233,6 +242,24 @@ fn tallied(table: &toml::Table) -> BTreeMap<String, usize> {
             usize::try_from(held).ok().map(|held| (name.clone(), held))
         })
         .collect()
+}
+
+fn simplex(value: Option<&toml::Value>) -> Result<Simplex, String> {
+    let Some(table) = value else {
+        return Ok(Simplex {
+            scopes: BTreeSet::from(["perish".to_string()]),
+            channel: "stable".to_string(),
+            locks: BTreeSet::from(["simplex.lock".to_string()]),
+        });
+    };
+    let scopes = listed(table.get("scopes"), "simplex.scopes")?;
+    let locks = listed(table.get("lockfiles"), "simplex.lockfiles")?;
+    let channel = required(table, "channel", "rules/atoms/deps.toml simplex")?;
+    Ok(Simplex {
+        scopes,
+        channel,
+        locks,
+    })
 }
 
 fn required(value: &toml::Value, key: &str, place: &str) -> Result<String, String> {

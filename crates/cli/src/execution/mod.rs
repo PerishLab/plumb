@@ -25,6 +25,7 @@ pub(crate) fn family(program: &str) -> &'static str {
         "node" | "pnpm" => "pnpm",
         "docker" => "oci",
         "regctl" => "registry",
+        "simplex" => "simplex",
         _ => "probe",
     }
 }

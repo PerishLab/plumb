@@ -39,6 +39,7 @@ pub fn check(held: &shape::Shape) -> Found {
         currency(dependency, held.dependencies.locked, &mut found);
     }
     loaders(&held.dependencies, &mut found);
+    simplex(&held.dependencies.simplex, &mut found);
     for (seat, name) in &held.node {
         if set::current().blacklist.contains(name) {
             found.push(wrong(
@@ -89,6 +90,56 @@ fn loaders(held: &shape::Dependencies, found: &mut Found) {
     }
     for error in &held.unread {
         found.push(blind(&rule::LOADER_ABSENT, error.clone()));
+    }
+}
+
+fn simplex(held: &shape::workflow::simplex::Evidence, found: &mut Found) {
+    if !held.active {
+        return;
+    }
+    let policy = &set::current().simplex;
+    for path in &held.locks {
+        found.push(wrong(
+            &rule::SIMPLEX_CHANNEL_ADMITTED,
+            format!("simplex workspace forbids lockfile {path}"),
+        ));
+    }
+    for error in &held.invalid {
+        found.push(wrong(&rule::SIMPLEX_CHANNEL_ADMITTED, error.clone()));
+    }
+    for error in &held.unread {
+        found.push(blind(&rule::SIMPLEX_CHANNEL_ADMITTED, error.clone()));
+    }
+    for lemma in &held.lemmas {
+        if !policy.scopes.contains(&lemma.coordinate.scope) {
+            found.push(wrong(
+                &rule::SIMPLEX_CHANNEL_ADMITTED,
+                format!(
+                    "{} [lemma] scope {} is outside controlled scopes",
+                    lemma.seat, lemma.coordinate.scope
+                ),
+            ));
+        }
+    }
+    for item in &held.external {
+        if !policy.scopes.contains(&item.coordinate.scope) {
+            found.push(wrong(
+                &rule::SIMPLEX_CHANNEL_ADMITTED,
+                format!(
+                    "{} dependency {} scope {} is outside controlled scopes",
+                    item.seat, item.alias, item.coordinate.scope
+                ),
+            ));
+        }
+        if item.coordinate.channel != policy.channel {
+            found.push(wrong(
+                &rule::SIMPLEX_CHANNEL_ADMITTED,
+                format!(
+                    "{} dependency {} uses channel {}, expected {}",
+                    item.seat, item.alias, item.coordinate.channel, policy.channel
+                ),
+            ));
+        }
     }
 }
 
