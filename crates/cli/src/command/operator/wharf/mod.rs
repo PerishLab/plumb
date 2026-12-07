@@ -10,6 +10,7 @@ pub(super) mod launch;
 mod record;
 use record::next;
 mod simplex;
+mod stamp;
 pub(super) mod status;
 
 const WORKFLOW: &str = "ship.yml";
@@ -84,16 +85,14 @@ pub(in crate::command) fn stamp(
         }
         version.clone()
     };
-    if spec.simplex.is_some() {
-        simplex::Stamp {
-            root: &root,
-            remote,
-            listing: &listing,
-            version: &version,
-            head: &head,
-        }
-        .verify()?;
+    stamp::Stamp {
+        root: &root,
+        remote,
+        listing: &listing,
+        version: &version,
+        head: &head,
     }
+    .verify()?;
     let route = match successor {
         Some(blob) => seat.successor(blob, &version, Stage::Stamp(&head, &message))?,
         None => remote.to_string(),
@@ -305,3 +304,6 @@ pub(super) fn text(deed: &str, output: Output) -> Result<String, String> {
 
 #[cfg(test)]
 mod proof;
+
+#[cfg(test)]
+mod seals;

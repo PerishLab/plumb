@@ -30,6 +30,14 @@ pub struct Evidence {
 
 impl Evidence {
     pub fn read(root: &Path, locks: &BTreeSet<String>) -> Self {
+        Self::collect(root, locks, None)
+    }
+
+    pub fn selected(root: &Path, paths: &[String]) -> Self {
+        Self::collect(root, &BTreeSet::new(), Some(paths))
+    }
+
+    fn collect(root: &Path, locks: &BTreeSet<String>, paths: Option<&[String]>) -> Self {
         let manifest = root.join("simplex.toml");
         if !present(&manifest) {
             return Self::default();
@@ -54,7 +62,15 @@ impl Evidence {
         }
         held.forbid(root, locks);
         held.dependencies("simplex.toml", &doc);
-        for seat in seats(root, &doc) {
+        let members = if let Some(paths) = paths {
+            paths
+                .iter()
+                .map(|path| format!("{path}/simplex.toml"))
+                .collect()
+        } else {
+            seats(root, &doc)
+        };
+        for seat in members {
             held.member(root, &seat);
         }
         held.normalize();

@@ -99,7 +99,7 @@ impl Simplex {
         self.lemmas.as_ref().is_some_and(|list| !list.is_empty())
     }
 
-    fn lemmas(&self, root: &Path) -> Result<(), String> {
+    pub(crate) fn lemmas(&self, root: &Path) -> Result<(), String> {
         if !self.declared() {
             return if self.registry.is_some() {
                 Err("[release.simplex] registry requires non-empty lemmas".into())

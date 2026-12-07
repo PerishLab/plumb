@@ -392,8 +392,8 @@ tags = ["cargo", "release"]
 [[rule]]
 id = "release.simplex-seal-boundary"
 summary = "Simplex release markers respect simplex.seal/v1 API and ABI boundaries"
-law = "Stamping a release marker for a [release.simplex] product consumes deterministic simplex.seal/v1 api and abi SHA-256 fingerprints across workspace lemmas; a patch (Z) release refuses added or removed lemmas and any api or abi fingerprint change relative to the prior stable marker, requiring at least a minor (Y) bump."
-evidence = "simplex.seal/v1 output produced by simplex seal for workspace lemmas at the prior stable marker and the candidate release line head."
+law = "Stamping a release marker for a [release.simplex] product consumes deterministic simplex.seal/v1 api and abi SHA-256 fingerprints for the Lemmas each tree declares in [release.simplex].lemmas; a patch (Z) release refuses added or removed lemmas and any api or abi fingerprint change relative to the prior stable marker, requiring at least a minor (Y) bump."
+evidence = "simplex.seal/v1 output for the declared registry Lemmas at the prior stable marker and the candidate release line head."
 standing = "mechanized"
 owner = "release"
 tags = ["release", "state"]

@@ -1,73 +1,18 @@
-use super::{git, text};
 use crate::shape::workflow::coordinate::Coordinate;
 use crate::shape::workflow::seal::Seal;
-use crate::shape::workflow::simplex::{Evidence, lemmas};
+use crate::shape::workflow::simplex::{Evidence, LEMMA, lemmas};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-pub(super) struct Stamp<'a> {
-    pub root: &'a Path,
-    pub remote: &'a str,
-    pub listing: &'a str,
-    pub version: &'a str,
-    pub head: &'a str,
-}
-
-impl Stamp<'_> {
-    pub(super) fn verify(&self) -> Result<(), String> {
-        let base = self.version.split('-').next().unwrap_or(self.version);
-        let branch = format!("refs/heads/{}", super::super::value::branch(base));
-        let candidate = self.extract(&branch, self.head)?;
-        let tree = Tree(candidate.path());
-        let execution = tree.context()?;
-        crate::command::guard::workflow::simplex::producer(&execution)?;
-        let after = tree.seals(&execution)?;
-        let Some(prior) = super::super::owed::below(self.listing, self.version) else {
-            return Ok(());
-        };
-        let reference = format!("refs/tags/{}", prior.marker);
-        let baseline = self.extract(&reference, &prior.commit)?;
-        let old = Tree(baseline.path());
-        let previous = old.context()?;
-        let before = old.seals(&previous)?;
-        Seal::evolution(&prior.marker, self.version, &before, &after)
-    }
-
-    fn extract(&self, reference: &str, commit: &str) -> Result<tempfile::TempDir, String> {
-        let present = git(
-            self.root,
-            &["cat-file", "-e", &format!("{commit}^{{commit}}")],
-        )?;
-        if !present.status.success() {
-            text(
-                "fetch simplex seal source",
-                git(self.root, &["fetch", "--no-tags", self.remote, reference])?,
-            )?;
-        }
-        let archived = git(self.root, &["archive", "--format=tar", commit])?;
-        if !archived.status.success() {
-            return Err(format!(
-                "cannot archive {commit}: {}",
-                String::from_utf8_lossy(&archived.stderr).trim()
-            ));
-        }
-        let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
-        tar::Archive::new(archived.stdout.as_slice())
-            .unpack(dir.path())
-            .map_err(|error| format!("cannot unpack archived {commit}: {error}"))?;
-        Ok(dir)
-    }
-}
-
-struct Tree<'a>(&'a Path);
+pub(super) struct Tree<'a>(pub(super) &'a Path);
 
 impl Tree<'_> {
-    fn context(&self) -> Result<plumb::config::Execution, String> {
+    fn context(&self, paths: &[String]) -> Result<plumb::config::Execution, String> {
         let environment = crate::execution::environment("simplex")?;
         let mut execution =
             plumb::config::Execution::new(environment, &["simplex".into()], self.0)?;
         let home = execution.environment.simplex()?;
-        let evidence = Evidence::read(self.0, &BTreeSet::new());
+        let evidence = Evidence::selected(self.0, paths);
         if let Some(error) = evidence.unread.first().or_else(|| evidence.invalid.first()) {
             return Err(error.clone());
         }
@@ -78,20 +23,22 @@ impl Tree<'_> {
             .collect::<Vec<_>>();
         Seal::hydrate(&home, &coords)?;
         Seal::verify(&home, &coords)?;
+        crate::command::guard::workflow::simplex::producer(&execution)?;
         Ok(execution)
     }
 
-    fn seals(&self, execution: &plumb::config::Execution) -> Result<Vec<Seal>, String> {
-        let paths = lemmas(self.0)?;
-        if paths.is_empty() {
-            return Ok(Vec::new());
+    pub(super) fn seals(&self, paths: &[String]) -> Result<Vec<Seal>, String> {
+        let published = self.graph(paths)?;
+        if published.values().all(|node| node.deps.is_empty()) {
+            return direct(&self.context(paths)?, paths);
         }
-        let meta = self.graph(&paths)?;
-        let chained = meta.values().any(|node| !node.deps.is_empty());
-        if !chained {
-            return direct(execution, &paths);
-        }
-        self.staged(execution, &meta)
+        let nodes = self.graph(&lemmas(self.0)?)?;
+        let ordered = order(&published, &nodes)?;
+        let closure = ordered
+            .iter()
+            .map(|name| nodes[name].seat.clone())
+            .collect::<Vec<_>>();
+        self.staged(&self.context(&closure)?, &nodes, ordered, &published)
     }
 
     fn graph(&self, paths: &[String]) -> Result<BTreeMap<String, Node>, String> {
@@ -102,13 +49,18 @@ impl Tree<'_> {
             let doc = text
                 .parse::<toml::Table>()
                 .map_err(|error| format!("{seat}/simplex.toml does not parse: {error}"))?;
+            if doc.get("schema").and_then(toml::Value::as_str) != Some(LEMMA) {
+                return Err(format!(
+                    "{seat}/simplex.toml must declare schema = {LEMMA:?}"
+                ));
+            }
             let table = doc
                 .get("lemma")
                 .and_then(toml::Value::as_table)
                 .ok_or_else(|| format!("{seat}/simplex.toml requires a [lemma] table"))?;
             let coordinate = Coordinate::parse(table, seat, "[lemma]")?;
             let deps = deps(&doc);
-            held.insert(
+            let previous = held.insert(
                 coordinate.name.clone(),
                 Node {
                     seat: seat.clone(),
@@ -116,6 +68,9 @@ impl Tree<'_> {
                     deps,
                 },
             );
+            if previous.is_some() {
+                return Err(format!("duplicate workspace lemma name in {seat}"));
+            }
         }
         Ok(held)
     }
@@ -124,6 +79,8 @@ impl Tree<'_> {
         &self,
         execution: &plumb::config::Execution,
         nodes: &BTreeMap<String, Node>,
+        ordered: Vec<String>,
+        published: &BTreeMap<String, Node>,
     ) -> Result<Vec<Seal>, String> {
         let home = tempfile::tempdir().map_err(|error| error.to_string())?;
         let store = home.path().join("store");
@@ -131,13 +88,12 @@ impl Tree<'_> {
         if let Some(existing) = execution.environment.get("SIMPLEX_HOME") {
             mirror(&Path::new(existing).join("store"), &store)?;
         }
-        let ordered = order(nodes)?;
         let home = home
             .path()
             .to_str()
             .ok_or("temporary SIMPLEX_HOME path is not UTF-8")?
             .to_string();
-        let mut held = Vec::with_capacity(ordered.len());
+        let mut held = Vec::with_capacity(published.len());
         for name in ordered {
             let node = &nodes[&name];
             let output = execution
@@ -155,6 +111,9 @@ impl Tree<'_> {
                     node.seat,
                     String::from_utf8_lossy(&output.stderr).trim()
                 ));
+            }
+            if !published.contains_key(&name) {
+                continue;
             }
             let path = store
                 .join(&node.coordinate.scope)
@@ -238,12 +197,11 @@ impl Walk {
         if !self.visiting.insert(name.to_string()) {
             return Err(format!("cyclic workspace lemma dependency at {name}"));
         }
-        if let Some(node) = nodes.get(name) {
-            for dep in &node.deps {
-                if nodes.contains_key(dep) {
-                    self.visit(dep, nodes)?;
-                }
-            }
+        let node = nodes
+            .get(name)
+            .ok_or_else(|| format!("missing workspace lemma {name}"))?;
+        for dep in &node.deps {
+            self.visit(dep, nodes)?;
         }
         self.visiting.remove(name);
         self.done.insert(name.to_string());
@@ -252,9 +210,12 @@ impl Walk {
     }
 }
 
-fn order(nodes: &BTreeMap<String, Node>) -> Result<Vec<String>, String> {
+fn order(
+    published: &BTreeMap<String, Node>,
+    nodes: &BTreeMap<String, Node>,
+) -> Result<Vec<String>, String> {
     let mut walk = Walk::default();
-    for name in nodes.keys() {
+    for name in published.keys() {
         walk.visit(name, nodes)?;
     }
     Ok(walk.out)
