@@ -14,7 +14,7 @@ active = [
     "ectropy", "enigma", "ensign", "fleet", "folio", "foundry", "hanlin",
     "hardrig", "hardwear", "images", "ironbed", "keel", "locus", "magic",
     "manifests", "noema", "osistack", "plectron", "plumb", "portfolio", "posta",
-    "radicula", "runseal", "santi", "seatrial", "secrets", "sidecar", "simplex",
+    "radicula", "runseal", "santi", "seatrial", "secrets", "shumi", "sidecar", "simplex",
     "stim", "trawl", "wangluo", "wenzi", "wharf", "workshop",
 ]
 retired = ["actions"]
