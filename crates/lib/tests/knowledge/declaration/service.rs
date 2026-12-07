@@ -161,6 +161,47 @@ fn integrity() {
     assert_eq!(report.state, State::Refused, "{report:?}");
 }
 
+#[test]
+fn simplex() {
+    let target = "https://releases.keel.perish.uk/v1/releases/rc/v1.0.0-rc.1/distribution.json";
+    let peer = "https://releases.locus.perish.uk/v1/releases/stable/v0.16.0/distribution.json";
+    let mut f = fixture();
+    let mut main = f.get(target);
+    main["media"]["simplex"] = json!("none");
+    f.set(target, &main);
+    f.pass["distribution"] = json!(Codec::digest(&main));
+    let mut sub = f.get(peer);
+    sub["media"]["simplex"] = json!("published");
+    f.set(peer, &sub);
+    f.pass["services"]["locus"]["distribution"] = sub.clone();
+    f.publish();
+    let report = Inspector::new(&f).inspect("PerishLab/keel", "v1.0.0-rc.1");
+    assert_eq!(report.state, State::Qualified, "{report:?}");
+
+    for (url, key, value) in [
+        (target, "extra", "none"),
+        (peer, "extra", "none"),
+        (peer, "simplex", ""),
+    ] {
+        let mut bad = f.get(url);
+        bad["media"][key] = json!(value);
+        f.set(url, &bad);
+        if url == target {
+            f.pass["distribution"] = json!(Codec::digest(&bad));
+        } else {
+            f.pass["services"]["locus"]["distribution"] = bad;
+        }
+        f.publish();
+        let report = Inspector::new(&f).inspect("PerishLab/keel", "v1.0.0-rc.1");
+        assert_eq!(report.state, State::Refused, "{url} {key}: {report:?}");
+        let restored = if url == target { &main } else { &sub };
+        f.set(url, restored);
+        f.pass["distribution"] = json!(Codec::digest(&main));
+        f.pass["services"]["locus"]["distribution"] = sub.clone();
+        f.publish();
+    }
+}
+
 mod baseline {
     use plumb::declaration::parse;
 

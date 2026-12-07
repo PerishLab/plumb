@@ -131,6 +131,28 @@ impl Wire {
         Ok(())
     }
 
+    pub fn media(value: &Value) -> Result<()> {
+        let object = value
+            .as_object()
+            .ok_or_else(|| Fault::refused("expected an object"))?;
+        let base = [
+            "binaries", "cargo", "oci", "npm", "chart", "cfworker", "channel",
+        ];
+        let full = [
+            "binaries", "simplex", "cargo", "oci", "npm", "chart", "cfworker", "channel",
+        ];
+        let expected: &[&str] = if object.contains_key("simplex") {
+            &full
+        } else {
+            &base
+        };
+        Self::fields(value, expected)?;
+        for state in object.values() {
+            Self::text(state)?;
+        }
+        Ok(())
+    }
+
     pub fn names(value: &Value) -> Result<Vec<String>> {
         let list = value
             .as_array()

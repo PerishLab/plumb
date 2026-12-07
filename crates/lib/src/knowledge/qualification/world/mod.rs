@@ -127,19 +127,7 @@ impl<'a, R: Read> World<'a, R> {
         }
         Wire::observer(&record["attempt"])?;
         Wire::observer(&record["completed"])?;
-        Wire::fields(
-            &record["media"],
-            &[
-                "binaries", "cargo", "oci", "npm", "chart", "cfworker", "channel",
-            ],
-        )?;
-        for state in record["media"]
-            .as_object()
-            .into_iter()
-            .flat_map(|v| v.values())
-        {
-            Wire::text(state)?;
-        }
+        Wire::media(&record["media"])?;
         Wire::require(
             record["resolution"].is_object()
                 && ["published", "present"]

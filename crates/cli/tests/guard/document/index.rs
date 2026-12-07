@@ -27,6 +27,17 @@ fn index() {
         repo.expect(transitional.path(), wanted);
         repo.expect(strict.path(), wanted);
     }
+    for name in ["enigma", "wangluo", "wenzi"] {
+        repo.git(&[
+            "remote",
+            "set-url",
+            "origin",
+            &format!("git@github.com:PerishLab/{name}.git"),
+        ]);
+        repo.write("plumb.toml", &format!("[identity]\nns = \"{name}\"\n"));
+        repo.expect(transitional.path(), &[(INDEXED, WRONG)]);
+        repo.expect(strict.path(), &[]);
+    }
     repo.git(&[
         "remote",
         "set-url",

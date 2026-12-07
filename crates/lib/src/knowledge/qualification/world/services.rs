@@ -64,12 +64,7 @@ impl<R: Read> Services<'_, R> {
         super::plan::admit(&distribution)?;
         Wire::observer(&distribution["attempt"])?;
         Wire::observer(&distribution["completed"])?;
-        Wire::fields(
-            &distribution["media"],
-            &[
-                "binaries", "cargo", "oci", "npm", "chart", "cfworker", "channel",
-            ],
-        )?;
+        Wire::media(&distribution["media"])?;
         Wire::require(
             distribution["resolution"].is_object(),
             "service resolution is absent",
