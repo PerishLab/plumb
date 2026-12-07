@@ -71,6 +71,12 @@ const REGISTRY: Held = Held {
     reject: &["REGCTL_*", "LD_PRELOAD", "DYLD_*"],
 };
 
+const SIMPLEX: Held = Held {
+    inherit: &["SIMPLEX_HOME"],
+    managed: &[],
+    reject: &["SIMPLEX_*", "LD_PRELOAD", "DYLD_*"],
+};
+
 const CARGO: Held = Held {
     inherit: &[
         "CARGO_HOME",
@@ -155,6 +161,7 @@ pub fn contract(name: &str) -> Result<Contract, String> {
         "pnpm" => &PNPM,
         "probe" => &PROBE,
         "registry" => &REGISTRY,
+        "simplex" => &SIMPLEX,
         _ => return Err(format!("plumb runs nothing under a {name} contract")),
     };
     let mut contract = held.contract();

@@ -22,3 +22,9 @@ blacklist = [
 [loader]
 rule = "deps.environment-loader-absent"
 refused = ["dotenv", "dotenvy"]
+
+[simplex]
+rule = "deps.simplex-channel-admitted"
+scopes = ["perish"]
+channel = "stable"
+lockfiles = ["simplex.lock"]

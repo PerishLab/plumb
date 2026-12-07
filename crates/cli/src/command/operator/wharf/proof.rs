@@ -167,3 +167,133 @@ fn unmoved() {
         "{refused}"
     );
 }
+
+#[test]
+fn evolution() {
+    use crate::shape::workflow::coordinate::Coordinate;
+    use crate::shape::workflow::seal::Seal;
+    let seal = |name: &str, api: char, abi: char| Seal {
+        coordinate: Coordinate {
+            scope: "perish".into(),
+            name: name.into(),
+            version: "0.1.0".into(),
+            channel: "stable".into(),
+        },
+        source: "0".repeat(64),
+        api: api.to_string().repeat(64),
+        abi: abi.to_string().repeat(64),
+        dependencies: Vec::new(),
+    };
+    let base = vec![seal("parcel", 'a', 'b')];
+    assert!(Seal::evolution("v0.1.0", "v0.1.1-rc.1", &base, &base).is_ok());
+    let api = vec![seal("parcel", 'c', 'b')];
+    let error = Seal::evolution("v0.1.0", "v0.1.1", &base, &api).unwrap_err();
+    assert!(
+        error.contains("api fingerprint") && error.contains("[release.simplex-seal-boundary]"),
+        "{error}"
+    );
+    assert!(Seal::evolution("v0.1.0", "v0.2.0-rc.1", &base, &api).is_ok());
+    let abi = vec![seal("parcel", 'a', 'd')];
+    assert!(
+        Seal::evolution("v0.1.0", "v0.1.1", &base, &abi)
+            .unwrap_err()
+            .contains("abi fingerprint")
+    );
+    assert!(Seal::evolution("v0.1.0", "v0.2.0", &base, &abi).is_ok());
+    let added = vec![seal("parcel", 'a', 'b'), seal("extra", 'e', 'f')];
+    assert!(
+        Seal::evolution("v0.1.0", "v0.1.1", &base, &added)
+            .unwrap_err()
+            .contains("adds lemma")
+    );
+    assert!(Seal::evolution("v0.1.0", "v0.2.0", &base, &added).is_ok());
+    assert!(
+        Seal::evolution("v0.1.0", "v0.1.1", &base, &[])
+            .unwrap_err()
+            .contains("removes lemma")
+    );
+    assert!(Seal::evolution("v0.1.0", "v1.0.0", &base, &[]).is_ok());
+}
+
+#[test]
+fn stamped() {
+    if !plumb::config::detached("simplex")
+        .arg("--version")
+        .output()
+        .is_ok_and(|out| out.status.success())
+    {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let git = |args: &[&str]| {
+        let out = plumb::config::detached("git")
+            .args([
+                "-c",
+                "user.name=Plumb",
+                "-c",
+                "user.email=plumb@example.invalid",
+            ])
+            .args(args)
+            .current_dir(root)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+    git(&["init", "-q", "-b", "main"]);
+    std::fs::create_dir_all(root.join("lemmas/parcel")).unwrap();
+    std::fs::write(
+        root.join("simplex.toml"),
+        "schema = \"simplex.workspace/v1\"\nlemmas = [\"parcel\"]\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("lemmas/parcel/simplex.toml"),
+        "schema = \"simplex.lemma/v1\"\n\n[lemma]\nscope = \"perish\"\nname = \"parcel\"\nversion = \"0.1.0\"\nchannel = \"stable\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("lemmas/parcel/mark.sx"),
+        "pub fn mark() -> i64 {\n    42\n}\n",
+    )
+    .unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "v0.1.0"]);
+    let first = git(&["rev-parse", "HEAD"]);
+    std::fs::write(
+        root.join("lemmas/parcel/mark.sx"),
+        "pub fn mark() -> i64 {\n    40 + 2\n}\n",
+    )
+    .unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "patch"]);
+    let patch = git(&["rev-parse", "HEAD"]);
+    let listing = format!("{first}\trefs/tags/v0.1.0\n{first}\trefs/tags/v0.1.0^{{}}\n");
+    let check = |version, head| {
+        super::simplex::Stamp {
+            root,
+            remote: "origin",
+            listing: &listing,
+            version,
+            head,
+        }
+        .verify()
+    };
+    check("v0.1.1-rc.1", &patch).expect("unchanged api/abi admits Z patch");
+    std::fs::write(
+        root.join("lemmas/parcel/mark.sx"),
+        "pub fn mark(n: i64) -> i64 {\n    n + 42\n}\n",
+    )
+    .unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "breaking"]);
+    let breaking = git(&["rev-parse", "HEAD"]);
+    let refused = check("v0.1.1-rc.1", &breaking).unwrap_err();
+    assert!(refused.contains("api fingerprint"), "{refused}");
+    check("v0.2.0-rc.1", &breaking).expect("api change admitted on Y minor");
+}

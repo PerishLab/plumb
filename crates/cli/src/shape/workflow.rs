@@ -2,8 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use plumb::rule::Probe;
 
+pub mod coordinate;
 mod infer;
 mod prerequisite;
+pub mod seal;
+pub mod simplex;
 pub use infer::{governed, include};
 use prerequisite::{Tool, declarations};
 
@@ -86,19 +89,31 @@ pub fn parse(text: &str) -> Held {
     }
 }
 
-pub fn inferred(cargo: bool, pnpm: bool, plumb: bool, ectropy: bool) -> Held {
+#[derive(Clone, Copy, Default)]
+pub struct Surface {
+    pub cargo: bool,
+    pub pnpm: bool,
+    pub simplex: bool,
+    pub plumb: bool,
+    pub ectropy: bool,
+}
+
+pub fn inferred(surface: Surface) -> Held {
     let mut keys = Vec::new();
-    if cargo {
+    if surface.cargo {
         keys.push(key("rust", "suite://cargo"));
         keys.push(key("test", "suite://cargo"));
     }
-    if pnpm {
+    if surface.pnpm {
         keys.push(key("web", "suite://pnpm"));
     }
-    if plumb {
+    if surface.simplex {
+        keys.push(key("simplex", "suite://simplex"));
+    }
+    if surface.plumb {
         keys.push(key("plumb", "*"));
     }
-    if ectropy {
+    if surface.ectropy {
         keys.push(key("ectropy", "*"));
     }
     match resolve(&keys) {
@@ -218,10 +233,13 @@ const PNPM: [&str; 7] = [
     "tsconfig.json",
 ];
 
+const SIMPLEX: [&str; 4] = ["apps", "lemmas", "simplex.toml", "tools"];
+
 fn suite(name: &str, key: &str) -> Result<Vec<String>, String> {
     let held: &[&str] = match name {
         "cargo" => &CARGO,
         "pnpm" => &PNPM,
+        "simplex" => &SIMPLEX,
         _ => return Err(format!("{key} names no suite called {name}")),
     };
     Ok(held.iter().map(|path| (*path).to_string()).collect())

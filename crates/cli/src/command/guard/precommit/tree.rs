@@ -176,6 +176,7 @@ fn operation(argv: &[String]) -> &'static str {
         (Some("cargo"), Some("test")) => "cargo.test",
         (Some("cargo"), Some("run")) => "cargo.run",
         (Some("pnpm"), _) => "pnpm.command",
+        (Some("simplex"), _) => "simplex.command",
         (Some("plumb"), _) => "plumb.command",
         (Some("ectropy"), _) => "ectropy.command",
         _ => "guard.command",

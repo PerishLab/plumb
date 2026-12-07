@@ -9,6 +9,7 @@ use std::process::Output;
 pub(super) mod launch;
 mod record;
 use record::next;
+mod simplex;
 pub(super) mod status;
 
 const WORKFLOW: &str = "ship.yml";
@@ -83,6 +84,16 @@ pub(in crate::command) fn stamp(
         }
         version.clone()
     };
+    if spec.simplex.is_some() {
+        simplex::Stamp {
+            root: &root,
+            remote,
+            listing: &listing,
+            version: &version,
+            head: &head,
+        }
+        .verify()?;
+    }
     let route = match successor {
         Some(blob) => seat.successor(blob, &version, Stage::Stamp(&head, &message))?,
         None => remote.to_string(),

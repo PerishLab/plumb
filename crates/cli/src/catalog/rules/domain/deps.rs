@@ -9,4 +9,5 @@ rules! {
     STYLING_PACKAGE_ALLOWED => "deps.styling-package-allowed",
     LOADER_ABSENT => "deps.environment-loader-absent",
     ROOT_LIBRARY_CLOSED => "deps.root-library-closed",
+    SIMPLEX_CHANNEL_ADMITTED => "deps.simplex-channel-admitted",
 }

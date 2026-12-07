@@ -101,10 +101,14 @@ impl Prepared {
                 env = super::environment::managed(env, seat)?;
             }
             let mut execution = super::world::execution(&item.name, env, &index.root, &programs)?;
-            let input = protection
-                .as_ref()
-                .map(|h| h.bind(&item.name, &input))
-                .unwrap_or(input);
+            let input = if item.name == "guard/simplex" {
+                super::super::workflow::simplex::bind(&captured, input, &execution)?
+            } else {
+                protection
+                    .as_ref()
+                    .map(|h| h.bind(&item.name, &input))
+                    .unwrap_or(input)
+            };
             let mut material = None;
             let hash = |execution: Option<&plumb::config::Execution>| {
                 let bound = Binding {

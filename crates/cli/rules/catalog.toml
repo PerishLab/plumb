@@ -93,6 +93,15 @@ owner = "plumb"
 tags = ["dependency"]
 
 [[rule]]
+id = "deps.simplex-channel-admitted"
+summary = "Simplex workspace external dependencies follow controlled stable 4-tuples with zero lockfiles"
+law = "A governed simplex.workspace/v1 repository declares no lockfiles (such as simplex.lock) and admits only workspace references or exact 4-tuple external dependencies (scope, name, x.y.z, channel) within organization-controlled scopes on channel stable, rejecting fuzzy version ranges or unknown coordinate keys."
+evidence = "Root simplex.toml (simplex.workspace/v1), member simplex.toml manifests under lemmas/ and apps/, and absence of simplex.lock files across governed workspace seats."
+standing = "mechanized"
+owner = "plumb"
+tags = ["dependency"]
+
+[[rule]]
 id = "deps.styling-package-allowed"
 summary = "Web styling stays inside the design system"
 law = "A web package does not bypass the design system with a blacklisted styling package."
@@ -379,6 +388,15 @@ evidence = "Bin targets in cargo metadata and the Rust sources under each such c
 standing = "mechanized"
 owner = "release"
 tags = ["cargo", "release"]
+
+[[rule]]
+id = "release.simplex-seal-boundary"
+summary = "Simplex release markers respect simplex.seal/v1 API and ABI boundaries"
+law = "Stamping a release marker for a [release.simplex] product consumes deterministic simplex.seal/v1 api and abi SHA-256 fingerprints across workspace lemmas; a patch (Z) release refuses added or removed lemmas and any api or abi fingerprint change relative to the prior stable marker, requiring at least a minor (Y) bump."
+evidence = "simplex.seal/v1 output produced by simplex seal for workspace lemmas at the prior stable marker and the candidate release line head."
+standing = "mechanized"
+owner = "release"
+tags = ["release", "state"]
 
 [[rule]]
 id = "release.spec-declared"

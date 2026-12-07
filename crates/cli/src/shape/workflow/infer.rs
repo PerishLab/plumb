@@ -93,7 +93,11 @@ mod tests {
         assert!(!key.paths.contains(&"ectropy.toml".to_string()));
         include(key, true, true);
         assert!(key.paths.contains(&"ectropy.toml".to_string()));
-        let mut wild = inferred(false, false, true, true);
+        let mut wild = inferred(super::super::Surface {
+            plumb: true,
+            ectropy: true,
+            ..Default::default()
+        });
         let key = wild
             .keys
             .iter_mut()
