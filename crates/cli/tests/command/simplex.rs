@@ -81,6 +81,7 @@ impl Seat<'_> {
         cmd.args(args)
             .current_dir(self.0)
             .env("PATH", path)
+            .env(if cfg!(windows) { "USERPROFILE" } else { "HOME" }, home)
             .env("PLUMB_HOME", home)
             .env("PLUMB_FAMILY_WIDTHS", home.join("widths.json"));
         match store {
@@ -280,29 +281,20 @@ fn guard() {
         assert!(!seat.run(home.path(), &["guard"], None).status.success());
     }
     seat.write("lemmas/parcel/mark.sx", MARK);
-    let store = tempfile::tempdir().unwrap();
-    publish(store.path());
+    let store = home.path().join("simplex");
+    std::fs::create_dir_all(&store).unwrap();
+    publish(&store);
     seat.write("lemmas/parcel/simplex.toml", &manifest(DEP));
     seat.git(&["add", "."]);
-    let missing = seat.run(home.path(), &["guard"], None);
-    assert!(
-        !missing.status.success()
-            && String::from_utf8_lossy(&missing.stderr).contains("SIMPLEX_HOME")
-    );
-    let tar = store
-        .path()
-        .join("store/perish/core/0.1.0/stable/source.tar");
+    let tar = store.join("store/perish/core/0.1.0/stable/source.tar");
     let saved = std::fs::read(&tar).unwrap();
     std::fs::write(&tar, b"tampered").unwrap();
-    let bad = seat.run(home.path(), &["guard"], Some(store.path()));
+    let bad = seat.run(home.path(), &["guard"], Some(&store));
     assert!(
         !bad.status.success() && String::from_utf8_lossy(&bad.stderr).contains("digest mismatch")
     );
     std::fs::write(&tar, saved).unwrap();
-    let good = seat.run(home.path(), &["guard", "--json"], Some(store.path()));
-    assert!(
-        good.status.success(),
-        "{}",
-        String::from_utf8_lossy(&good.stderr)
-    );
+    let good = seat.run(home.path(), &["guard", "--json"], None);
+    let error = String::from_utf8_lossy(&good.stderr);
+    assert!(good.status.success(), "{error}");
 }

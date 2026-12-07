@@ -1,7 +1,7 @@
 use super::{git, text};
 use crate::shape::workflow::coordinate::Coordinate;
 use crate::shape::workflow::seal::Seal;
-use crate::shape::workflow::simplex::lemmas;
+use crate::shape::workflow::simplex::{Evidence, lemmas};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -64,7 +64,21 @@ struct Tree<'a>(&'a Path);
 impl Tree<'_> {
     fn context(&self) -> Result<plumb::config::Execution, String> {
         let environment = crate::execution::environment("simplex")?;
-        plumb::config::Execution::new(environment, &["simplex".into()], self.0)
+        let mut execution =
+            plumb::config::Execution::new(environment, &["simplex".into()], self.0)?;
+        let home = execution.environment.simplex()?;
+        let evidence = Evidence::read(self.0, &BTreeSet::new());
+        if let Some(error) = evidence.unread.first().or_else(|| evidence.invalid.first()) {
+            return Err(error.clone());
+        }
+        let coords = evidence
+            .external
+            .into_iter()
+            .map(|item| item.coordinate)
+            .collect::<Vec<_>>();
+        Seal::hydrate(&home, &coords)?;
+        Seal::verify(&home, &coords)?;
+        Ok(execution)
     }
 
     fn seals(&self, execution: &plumb::config::Execution) -> Result<Vec<Seal>, String> {

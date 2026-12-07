@@ -71,8 +71,9 @@ struct World {
 pub fn bind(
     tree: &Tree,
     input: String,
-    execution: &plumb::config::Execution,
+    execution: &mut plumb::config::Execution,
 ) -> Result<String, String> {
+    let home = execution.environment.simplex()?;
     let identity = producer(execution)?;
     let locks = crate::catalog::set::rules()
         .map(|rules| rules.simplex.locks.clone())
@@ -104,18 +105,8 @@ pub fn bind(
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect::<Vec<_>>();
-    let seals = if coords.is_empty() {
-        Vec::new()
-    } else {
-        let home = execution
-            .environment
-            .get("SIMPLEX_HOME")
-            .filter(|value| !value.is_empty())
-            .ok_or_else(|| {
-                "guard/simplex requires SIMPLEX_HOME to verify external dependencies".to_string()
-            })?;
-        Seal::verify(Path::new(home), &coords)?
-    };
+    Seal::hydrate(&home, &coords)?;
+    let seals = Seal::verify(&home, &coords)?;
     let world = World {
         schema: "plumb.simplex-world/v1",
         input,

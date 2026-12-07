@@ -120,6 +120,10 @@ fn widths(spec: &Spec) -> BTreeMap<String, usize> {
 }
 
 #[cfg(test)]
+#[path = "lemma.rs"]
+mod lemma;
+
+#[cfg(test)]
 mod tests {
     use super::Root;
     use crate::shape::release::{Seed, Spec};
@@ -264,7 +268,7 @@ mod tests {
         refused(
             root,
             "[identity]\nns = \"simplex\"\n[release]\nauthority = \"https://releases.simplex.perish.uk\"\nbinaries = []\ntargets = [\"x86_64-unknown-linux-gnu\"]\n[release.simplex]\n",
-            "requires at least one declared binary",
+            "requires at least one declared binary or lemma",
         );
         refused(
             root,

@@ -1,4 +1,8 @@
-use super::{Binding, Contract};
+use super::super::execution::Execution;
+use super::{Binding, Contract, Environment};
+use std::path::PathBuf;
+
+const HOME: &str = "SIMPLEX_HOME";
 
 const BASE: [&str; 15] = [
     "PATH",
@@ -72,10 +76,42 @@ const REGISTRY: Held = Held {
 };
 
 const SIMPLEX: Held = Held {
-    inherit: &["SIMPLEX_HOME"],
+    inherit: &[HOME],
     managed: &[],
     reject: &["SIMPLEX_*", "LD_PRELOAD", "DYLD_*"],
 };
+
+impl Environment {
+    pub fn simplex(&mut self) -> Result<PathBuf, String> {
+        let home = self
+            .get(HOME)
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| crate::config::home().map(|path| path.join("simplex")))
+            .or_else(|| {
+                self.get("HOME")
+                    .filter(|value| !value.is_empty())
+                    .map(|path| PathBuf::from(path).join(".simplex"))
+            })
+            .ok_or("cannot resolve SIMPLEX_HOME")?;
+        let home = std::path::absolute(home)
+            .map_err(|error| format!("cannot resolve SIMPLEX_HOME: {error}"))?;
+        let value = home.to_str().ok_or("SIMPLEX_HOME path is not UTF-8")?;
+        self.values.insert(HOME.into(), value.into());
+        Ok(home)
+    }
+}
+
+impl Execution {
+    pub fn portable<T>(&mut self, digest: impl FnOnce(&Self) -> T) -> T {
+        let home = self.environment.values.remove(HOME);
+        let result = digest(self);
+        if let Some(home) = home {
+            self.environment.values.insert(HOME.into(), home);
+        }
+        result
+    }
+}
 
 const CARGO: Held = Held {
     inherit: &[
@@ -178,4 +214,31 @@ pub fn contract(name: &str) -> Result<Contract, String> {
         }
     }
     Ok(contract)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn simplex() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("tools");
+        let contract = contract("simplex").unwrap();
+        let mut evidence = Vec::new();
+        for name in ["first", "second"] {
+            let home = root.path().join(name);
+            let env = contract
+                .capture([
+                    ("PATH".into(), path.as_os_str().into()),
+                    (HOME.into(), home.as_os_str().into()),
+                ])
+                .unwrap();
+            let mut execution = Execution::new(env, &[], root.path()).unwrap();
+            assert_eq!(execution.environment.simplex().unwrap(), home);
+            evidence.push(execution.portable(Execution::evidence).unwrap());
+            assert_eq!(execution.environment.get(HOME), home.to_str());
+        }
+        assert_eq!(evidence[0], evidence[1]);
+    }
 }
