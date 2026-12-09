@@ -56,14 +56,20 @@ unknown and cannot receive a successful disposition check.
 
 check compiles every declared combination once through the same source seat,
 Cargo lease and prepared environment. Declare [guard.lock] in plumb.toml with
-one explicit target triple matching rustc's host and a nonempty, unique features
-list containing "default", "all-features", or both. No other combinations or
-targets are implicitly covered. The declaration is for this explicit command;
-its presence alone does not activate Guard.
+either one target string or a nonempty, unique targets list of trimmed target
+triples (mutually exclusive) covering rustc's actual compilation host, plus a
+nonempty, unique features list containing "default", "all-features", or both.
+No other combinations or targets are implicitly covered. The declaration is for
+this explicit command; its presence alone does not activate Guard.
 
-For every distinct reference in those reports, add one [[guard.lock.review]]
-with its reference digest, role, protocol, hold, release, verification and
-nonempty evidence table. Roles are carrier, interoperability or compatibility:
+For every distinct reference in those reports on the current host, add one
+[[guard.lock.review]] with its reference digest, role, protocol, hold, release,
+verification and nonempty evidence table. In single-target mode, review.target
+may be omitted or set equal to that target. In targets list mode, every review
+must explicitly set target to one of the declared targets; an empty review list
+covers all declared targets when no native File lock references exist, and check
+compares the current host's references only against reviews bound to that host.
+Roles are carrier, interoperability or compatibility:
 they record human dispositions, not authenticated carrier authority or a proof
 of business correctness. Data/stdio locks and unit Mutex payloads are not
 classified as these five native File methods by spelling.

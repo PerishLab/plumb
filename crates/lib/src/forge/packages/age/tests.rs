@@ -217,6 +217,7 @@ pub(super) fn serve(
 
 fn reply(stream: std::net::TcpStream, fresh: &str, modified: bool) {
     let endpoint = format!("http://{}", stream.local_addr().unwrap());
+    stream.set_nonblocking(false).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))
         .unwrap();

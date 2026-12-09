@@ -192,4 +192,6 @@ fn version(execution: &Execution, argv: &[&str]) -> Result<String, String> {
 }
 
 #[cfg(test)]
+mod cases;
+#[cfg(test)]
 mod tests;

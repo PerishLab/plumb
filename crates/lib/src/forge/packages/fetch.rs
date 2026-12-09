@@ -117,7 +117,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let events = root.path().join("events.jsonl");
         let script = format!(
-            "const fs=require('node:fs');const p=process.env.NPM_CONFIG_USERCONFIG||process.env.npm_config_userconfig;fs.appendFileSync({},JSON.stringify({{phase:process.argv[2],token:!!process.env.WHARF_PACKAGES_TOKEN,canary:!!p&&fs.readFileSync(p,'utf8').includes('SYNTHETIC_ONLY_SAFE')}})+'\\n');",
+            r#"const fs=require('node:fs');let p=process.env.NPM_CONFIG_USERCONFIG||process.env.npm_config_userconfig;if(process.platform==='win32'&&p==='NUL')p=String.raw`\\.\NUL`;fs.appendFileSync({},JSON.stringify({{phase:process.argv[2],token:!!process.env.WHARF_PACKAGES_TOKEN,canary:!!p&&fs.readFileSync(p,'utf8').includes('SYNTHETIC_ONLY_SAFE')}})+'\n');"#,
             serde_json::to_string(&events).unwrap()
         );
         archive(root.path(), &script);
@@ -198,11 +198,17 @@ mod tests {
         std::fs::write(root.path().join("package.json"), serde_json::json!({"name":"fixture","private":true,"dependencies":{"fixture-dependency":"file:dependency.tgz"}}).to_string()).unwrap();
         std::fs::write(root.path().join("pnpm-workspace.yaml"), "packages: []\n").unwrap();
         let plain = |args: &[&str]| {
-            let mut command = std::process::Command::new("pnpm");
+            let mut command = crate::config::search(root.path())
+                .unwrap()
+                .command("pnpm")
+                .unwrap();
             command
                 .args(args)
                 .current_dir(root.path())
-                .env("NPM_CONFIG_USERCONFIG", "/dev/null")
+                .env(
+                    "NPM_CONFIG_USERCONFIG",
+                    if cfg!(windows) { "NUL" } else { "/dev/null" },
+                )
                 .env("XDG_CACHE_HOME", default.path());
             process::capture(command, "plain pnpm").unwrap()
         };

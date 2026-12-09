@@ -7,6 +7,7 @@ mod packages;
 mod precommit;
 #[cfg(unix)]
 mod reclaim;
+#[cfg(unix)]
 mod rollover;
 #[cfg(unix)]
 #[path = "staging/main.rs"]
