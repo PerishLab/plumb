@@ -80,7 +80,7 @@ impl Catalog<'_> {
             ],
             "guard/test" => vec![line("cargo test --locked")],
             "guard/web" => web(tree)?,
-            "guard/simplex" => simplex(tree),
+            "guard/simplex" => simplex(),
             "guard/plumb" if product == "plumb" => {
                 vec![line("cargo run --quiet --locked --bin plumb -- doctor .")]
             }
@@ -135,16 +135,11 @@ fn web(tree: &Tree) -> Result<Vec<Vec<String>>, String> {
     Ok(held)
 }
 
-fn simplex(tree: &Tree) -> Vec<Vec<String>> {
-    let mut held = vec![vec!["simplex".into(), "build".into()]];
-    if tree.has("tools/guard.sx") {
-        held.push(vec![
-            "simplex".into(),
-            "run".into(),
-            "tools/guard.sx".into(),
-        ]);
-    }
-    held
+fn simplex() -> Vec<Vec<String>> {
+    vec![
+        vec!["simplex".into(), "format".into(), "--check".into()],
+        vec!["simplex".into(), "build".into()],
+    ]
 }
 
 fn manifest(path: &str) -> bool {

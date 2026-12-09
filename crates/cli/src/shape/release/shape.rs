@@ -78,6 +78,10 @@ const NATIVE: [&str; 3] = [
 impl Simplex {
     pub fn validate(&self, spec: &Spec) -> Result<(), String> {
         mixed(spec)?;
+        let tools = spec.root.join("tools");
+        if tools.exists() || tools.is_symlink() {
+            return Err("[release.simplex] forbids tools/".into());
+        }
         regular(
             &spec.root.join("simplex.toml"),
             "[release.simplex] requires a regular simplex.toml",

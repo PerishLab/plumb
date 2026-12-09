@@ -12,12 +12,12 @@ mod writer;
 
 use sha2::Digest as _;
 
-pub use archive::{Bundle, pack, unpack};
-pub use authority::{check, namespace, source};
+pub use archive::{Bundle, pack, portable, unpack};
+pub use authority::{Declaration, Target, check, declare, namespace, source};
 pub use cache::{home, place};
 pub use fold::{Baseline, Generation, Next, Snapshot};
 pub use seal::{Claim, Member, Seal};
-pub use session::{Bound, Material, Query, Session, World};
+pub use session::{Bound, Fetch, Material, Query, Session, World};
 
 #[cfg(feature = "depot")]
 pub use session::pull;

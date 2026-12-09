@@ -1,3 +1,5 @@
+mod archive;
+mod authority;
 #[cfg(feature = "depot")]
 mod bucket;
 mod scope;

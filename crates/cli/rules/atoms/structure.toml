@@ -52,7 +52,7 @@ note = "Publishable node packages. crest, design, plumb, sidecar."
 
 [[dir.member]]
 name = "tools"
-note = "Repository-private tools such as Simplex tools/guard.sx."
+note = "Locally compiled engineering tools outside release media. plectron."
 
 [source]
 rule = "structure.source-under-src"

@@ -248,7 +248,9 @@ impl Attempt<'_> {
     fn commands(&self, index: &Index, check: &Check) -> Result<Option<String>, String> {
         let name = &check.proof.name;
         let _clean = (name == "guard/simplex")
-            .then(|| super::super::workflow::simplex::Guard::enter(&index.root))
+            .then(|| {
+                super::super::workflow::simplex::Guard::enter(&index.root, check.specs.as_ref())
+            })
             .transpose()?;
         let execution = tree::Execution {
             execution: check.execution.as_deref(),
@@ -277,28 +279,4 @@ fn record(prepared: &Prepared) {
             "image":prepared.context.as_ref().map(|context|&context.image)
         })
     });
-}
-
-pub(super) type Packages = (
-    plumb::packages::Resolution,
-    Option<plumb::packages::Observation>,
-    Option<plumb::packages::Channels>,
-);
-
-pub(super) fn packages(index: &Index, selection: Selection) -> Result<Packages, String> {
-    if !matches!(selection, Selection::Latest) {
-        return Ok((
-            plumb::packages::locked(&index.root, "local-locked")?,
-            None,
-            None,
-        ));
-    }
-    let (locked, observed, channels) = crate::diagnostic::measure("packages.resolve", || {
-        crate::command::packages::observed(&index.root, "ci-latest")
-    })?;
-    Ok((
-        locked,
-        Some(plumb::packages::Observation::new(observed)),
-        Some(channels),
-    ))
 }

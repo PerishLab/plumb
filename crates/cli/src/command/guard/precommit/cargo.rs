@@ -106,6 +106,7 @@ pub(super) fn register(
                 execution: check.execution.clone(),
                 protection: Some(protection.clone()),
                 brand: None,
+                specs: None,
             })
         })
         .transpose()?;
