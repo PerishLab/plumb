@@ -244,6 +244,14 @@ pub(crate) enum Command {
         #[command(subcommand)]
         deed: command::cache::Deed,
     },
+    #[command(
+        about = "Resolve, lodge, and fold unit-spec generations",
+        long_about = plumb::seat::resource!("help/specs.txt")
+    )]
+    Specs {
+        #[command(subcommand)]
+        deed: command::release::specs::Deed,
+    },
 }
 
 fn main() {
@@ -295,6 +303,7 @@ impl Command {
             Self::Ship { .. } => "ship",
             Self::Depot { .. } => "depot",
             Self::Cache { .. } => "cache",
+            Self::Specs { .. } => "specs",
         }
     }
 }

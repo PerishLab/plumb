@@ -5,6 +5,7 @@ pub(crate) mod identity;
 pub(crate) mod migration;
 mod package;
 mod shape;
+mod specs;
 mod target;
 
 pub use attachment::{Cargo, Cfworker, Chart, Input, Npm, Oci};
@@ -37,6 +38,7 @@ pub struct Spec {
     pub apk: Option<Apk>,
     pub depot: Option<Depot>,
     pub windows: Option<Windows>,
+    pub specs: Option<specs::Source>,
 }
 
 #[derive(Deserialize)]
@@ -71,6 +73,7 @@ struct Raw {
     apk: Option<Apk>,
     depot: Option<Depot>,
     windows: Option<Windows>,
+    specs: Option<specs::Source>,
 }
 impl Spec {
     pub(crate) fn controller(root: &Path) -> Result<Self, String> {
@@ -122,6 +125,7 @@ impl Spec {
             apk,
             depot,
             windows,
+            specs,
             ..
         } = held.release;
         if targets.as_ref().is_some_and(Vec::is_empty) {
@@ -149,6 +153,7 @@ impl Spec {
             apk,
             depot,
             windows,
+            specs,
         };
         spec.validate()?;
         Ok(spec)
@@ -219,6 +224,9 @@ impl Spec {
                 return Err("a depot declaration requires release authority".into());
             }
             depot.validate()?;
+        }
+        if let Some(specs) = &self.specs {
+            specs.validate(&self.product)?;
         }
         for held in self.attachments() {
             held?;

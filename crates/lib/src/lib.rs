@@ -34,7 +34,7 @@ pub mod seat;
 pub mod testing;
 #[cfg(feature = "depot")]
 pub use seat::bucket;
-pub use seat::{depot, record, replace};
+pub use seat::{depot, record, replace, specs};
 #[cfg(feature = "skill")]
 pub mod skill;
 #[cfg(feature = "vendor")]

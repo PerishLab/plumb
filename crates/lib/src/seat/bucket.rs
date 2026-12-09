@@ -6,21 +6,39 @@ use std::time::{Duration, Instant};
 
 const ATTEMPTS: u32 = 3;
 
+enum Transport {
+    Any,
+    Https,
+}
+
 enum Fault {
     Transient(Option<u16>, String),
     Final(Option<u16>, String),
 }
 
 pub fn fetch(url: &str) -> Result<Option<Vec<u8>>, String> {
-    let started = Instant::now();
-    let agent: ureq::Agent = ureq::Agent::config_builder()
+    retrieve(url, Transport::Any)
+}
+
+pub fn secure(url: &str) -> Result<Option<Vec<u8>>, String> {
+    retrieve(url, Transport::Https)
+}
+
+fn agent(transport: Transport) -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .https_only(matches!(transport, Transport::Https))
         .timeout_global(Some(Duration::from_secs(10)))
         .max_idle_connections(0)
         .build()
-        .into();
+        .into()
+}
+
+fn retrieve(url: &str, transport: Transport) -> Result<Option<Vec<u8>>, String> {
+    let started = Instant::now();
+    let client = agent(transport);
     for attempt in 1..=ATTEMPTS {
         let count = attempt as u8;
-        match once(&agent, url) {
+        match once(&client, url) {
             Ok(Some(bytes)) => {
                 exchange::attempt("bucket.fetch", "ok", Some(200), (count, started.elapsed()));
                 return Ok(Some(bytes));

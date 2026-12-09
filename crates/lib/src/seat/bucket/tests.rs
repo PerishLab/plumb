@@ -1,4 +1,4 @@
-use super::fetch;
+use super::{Transport, agent, fetch, secure};
 use std::{
     io::{self, Read, Write},
     net::{TcpListener, TcpStream},
@@ -148,4 +148,17 @@ fn refused() {
     let error = fetch(&url).unwrap_err();
     assert!(error.contains("403"), "{error}");
     assert_eq!(worker.join().unwrap(), 1);
+}
+
+#[test]
+fn plaintext() {
+    assert!(agent(Transport::Https).config().https_only());
+    assert!(!agent(Transport::Any).config().https_only());
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let url = format!("http://{}/record", listener.local_addr().unwrap());
+    let error = secure(&url).unwrap_err();
+    assert!(error.to_ascii_lowercase().contains("https"), "{error}");
+    let pending = listener.accept().unwrap_err();
+    assert_eq!(pending.kind(), io::ErrorKind::WouldBlock);
 }

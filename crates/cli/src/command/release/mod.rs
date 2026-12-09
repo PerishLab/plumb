@@ -3,6 +3,7 @@ pub(in crate::command) mod channel;
 mod collect;
 mod facts;
 mod identity;
+pub mod specs;
 
 pub use identity::deed::Deed;
 use std::path::Path;

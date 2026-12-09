@@ -2,7 +2,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::process::{Command, Output};
 
-const COMMANDS: [&str; 24] = [
+const COMMANDS: [&str; 25] = [
     "instance",
     "brand",
     "windtun",
@@ -27,6 +27,7 @@ const COMMANDS: [&str; 24] = [
     "ship",
     "depot",
     "cache",
+    "specs",
 ];
 
 fn plumb(args: &[&str]) -> Output {
@@ -95,7 +96,7 @@ fn command() {
 
     let mut held = Vec::new();
     capture(Vec::new(), &mut held);
-    let expected = "8e34223d1b8b99fea449d1f0a571454db9af02024e6f97acc84de4cd54a28c15";
+    let expected = "455bafe12d17a64897c15a3568fb86891464e266f94b047a7e2e9119de6ed6d0";
     assert_eq!(digest(&held), expected);
 }
 
