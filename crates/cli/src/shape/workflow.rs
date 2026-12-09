@@ -233,7 +233,7 @@ const PNPM: [&str; 7] = [
     "tsconfig.json",
 ];
 
-const SIMPLEX: [&str; 4] = ["apps", "lemmas", "simplex.toml", "tools"];
+const SIMPLEX: [&str; 3] = ["apps", "lemmas", "simplex.toml"];
 
 fn suite(name: &str, key: &str) -> Result<Vec<String>, String> {
     let held: &[&str] = match name {

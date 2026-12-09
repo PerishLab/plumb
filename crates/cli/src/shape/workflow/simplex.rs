@@ -1,4 +1,9 @@
+mod scan;
+
+pub use scan::lemmas;
+
 use super::coordinate::{Coordinate, workspace};
+use scan::{locked, member, present, seats, structure};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -60,6 +65,10 @@ impl Evidence {
             ));
             return held;
         }
+        structure(&doc, &mut held.invalid);
+        if present(&root.join("tools")) {
+            held.invalid.push("simplex workspace forbids tools/".into());
+        }
         held.forbid(root, locks);
         held.dependencies("simplex.toml", &doc);
         let members = if let Some(paths) = paths {
@@ -93,7 +102,11 @@ impl Evidence {
             active: true,
             ..Self::default()
         };
+        structure(&doc, &mut held.invalid);
         for (path, body) in entries {
+            if path == "tools" || path.starts_with("tools/") {
+                held.invalid.push("simplex workspace forbids tools/".into());
+            }
             if locked(path, locks) {
                 held.locks.push(path.clone());
             } else if member(path) {
@@ -220,98 +233,4 @@ impl Evidence {
             }
         }
     }
-}
-
-pub fn lemmas(root: &Path) -> Result<Vec<String>, String> {
-    let text = std::fs::read_to_string(root.join("simplex.toml"))
-        .map_err(|error| format!("cannot read simplex.toml: {error}"))?;
-    let doc = text
-        .parse::<toml::Table>()
-        .map_err(|error| format!("simplex.toml does not parse: {error}"))?;
-    if doc.get("schema").and_then(toml::Value::as_str) != Some(WORKSPACE) {
-        return Err(format!(
-            "simplex.toml must declare schema = \"{WORKSPACE}\""
-        ));
-    }
-    let mut found = BTreeSet::new();
-    for seat in seats(root, &doc) {
-        if let Some(dir) = seat.strip_suffix("/simplex.toml")
-            && root.join(&seat).is_file()
-            && declared(&root.join(&seat))?
-        {
-            found.insert(dir.to_string());
-        }
-    }
-    Ok(found.into_iter().collect())
-}
-
-fn declared(path: &Path) -> Result<bool, String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
-    let doc = text
-        .parse::<toml::Table>()
-        .map_err(|error| format!("{} does not parse: {error}", path.display()))?;
-    Ok(doc.get("schema").and_then(toml::Value::as_str) == Some(LEMMA))
-}
-
-fn seats(root: &Path, doc: &toml::Table) -> BTreeSet<String> {
-    let mut held = BTreeSet::new();
-    for name in listed(doc, "lemmas") {
-        held.insert(format!("lemmas/{name}/simplex.toml"));
-    }
-    for path in listed(doc, "members") {
-        let trimmed = path.trim_end_matches('/');
-        if !trimmed.is_empty() && !trimmed.starts_with("tools/") {
-            held.insert(format!("{trimmed}/simplex.toml"));
-        }
-    }
-    for folder in ["lemmas", "apps"] {
-        scan(root, folder, &mut held);
-    }
-    held
-}
-
-fn scan(root: &Path, folder: &str, held: &mut BTreeSet<String>) {
-    let Ok(entries) = std::fs::read_dir(root.join(folder)) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let leaf = entry.file_name().to_string_lossy().to_string();
-        if entry.path().join("simplex.toml").exists() {
-            held.insert(format!("{folder}/{leaf}/simplex.toml"));
-        }
-    }
-}
-
-fn listed(doc: &toml::Table, key: &str) -> Vec<String> {
-    doc.get(key)
-        .and_then(toml::Value::as_array)
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(toml::Value::as_str)
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
-fn locked(path: &str, locks: &BTreeSet<String>) -> bool {
-    !path.starts_with("tools/")
-        && path
-            .rsplit('/')
-            .next()
-            .is_some_and(|name| locks.contains(name))
-}
-
-fn member(path: &str) -> bool {
-    let Some(rest) = path.strip_suffix("/simplex.toml") else {
-        return false;
-    };
-    let seat = rest.starts_with("lemmas/") || rest.starts_with("apps/");
-    seat && rest.matches('/').count() == 1
-}
-
-fn present(path: &Path) -> bool {
-    path.exists() || path.is_symlink()
 }

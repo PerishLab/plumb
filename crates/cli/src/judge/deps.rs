@@ -39,7 +39,7 @@ pub fn check(held: &shape::Shape) -> Found {
         currency(dependency, held.dependencies.locked, &mut found);
     }
     loaders(&held.dependencies, &mut found);
-    simplex(&held.dependencies.simplex, &mut found);
+    simplex(held, &mut found);
     for (seat, name) in &held.node {
         if set::current().blacklist.contains(name) {
             found.push(wrong(
@@ -93,9 +93,20 @@ fn loaders(held: &shape::Dependencies, found: &mut Found) {
     }
 }
 
-fn simplex(held: &shape::workflow::simplex::Evidence, found: &mut Found) {
+fn simplex(shape: &shape::Shape, found: &mut Found) {
+    let held = &shape.dependencies.simplex;
     if !held.active {
         return;
+    }
+    if let shape::layout::Held::Stated(layout) = &shape.layout.held {
+        for seat in &layout.seats {
+            if seat.head() == "tools" {
+                found.push(wrong(
+                    &rule::SIMPLEX_CHANNEL_ADMITTED,
+                    format!("simplex workspace forbids layout seat {}", seat.path),
+                ));
+            }
+        }
     }
     let policy = &set::current().simplex;
     for path in &held.locks {

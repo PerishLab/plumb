@@ -226,6 +226,9 @@ impl Spec {
             depot.validate()?;
         }
         if let Some(specs) = &self.specs {
+            if specs.version.is_none() && self.authority.is_empty() {
+                return Err("[release.specs] without version requires release authority".into());
+            }
             specs.validate(&self.product)?;
         }
         for held in self.attachments() {

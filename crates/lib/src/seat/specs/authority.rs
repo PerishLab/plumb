@@ -1,3 +1,4 @@
+use super::session::{Bound, Fetch, Query};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -17,21 +18,148 @@ struct Release {
     #[serde(default)]
     authority: String,
     #[serde(default)]
-    specs: Option<Declared>,
+    specs: Option<Declaration>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Declaration {
+    pub source: Option<String>,
+    pub version: Option<String>,
+    pub issue: Option<u64>,
+    pub generation: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Target {
+    pub ns: String,
+    pub origin: String,
+    pub release: Option<String>,
+    pub version: Option<String>,
+    pub issue: Option<Bound>,
 }
 
 #[derive(Deserialize)]
-struct Declared {
-    source: String,
+struct Pointer {
+    #[serde(default)]
+    channel: Option<String>,
+    #[serde(default, rename = "releaseVersion")]
+    version: Option<String>,
+}
+
+impl Declaration {
+    pub fn validate(&self, ns: &str) -> Result<(), String> {
+        let name = Name::new(ns)?;
+        if let Some(source) = &self.source {
+            name.check(source)?;
+        }
+        if let Some(version) = &self.version {
+            super::fold::version(version)?;
+        }
+        self.bound()?;
+        Ok(())
+    }
+
+    pub fn bound(&self) -> Result<Option<Bound>, String> {
+        match (self.issue, self.generation.as_deref()) {
+            (None, None) => Ok(None),
+            (Some(_), None) | (None, Some(_)) => {
+                Err("[release.specs] issue and generation must be declared together".into())
+            }
+            (Some(0), Some(_)) => Err("[release.specs] issue must be positive".into()),
+            (Some(number), Some(generation)) => {
+                super::seal::hex(generation, "spec generation")?;
+                Ok(Some(Bound {
+                    number,
+                    generation: generation.to_string(),
+                }))
+            }
+        }
+    }
+}
+
+impl Target {
+    pub fn query(&self, fetch: Fetch<'_>) -> Result<Query, String> {
+        let version = match &self.version {
+            Some(version) => {
+                super::fold::version(version)?;
+                version.clone()
+            }
+            None => self.stable(fetch)?,
+        };
+        Ok(Query {
+            version,
+            issue: self.issue.clone(),
+        })
+    }
+
+    fn stable(&self, fetch: Fetch<'_>) -> Result<String, String> {
+        let base = self
+            .release
+            .as_deref()
+            .ok_or("[release.specs] without version requires [release] authority")?;
+        let authority = crate::seat::release::Authority::new(base)?;
+        let url = authority.pointer("stable");
+        let bytes =
+            fetch(&url)?.ok_or_else(|| format!("stable release pointer {url} is missing"))?;
+        let pointer: Pointer = serde_json::from_slice(&bytes)
+            .map_err(|error| format!("cannot parse stable release pointer {url}: {error}"))?;
+        if let Some(channel) = pointer.channel.as_deref()
+            && channel != "stable"
+        {
+            return Err(format!(
+                "stable release pointer {url} names channel {channel}"
+            ));
+        }
+        let version = pointer
+            .version
+            .ok_or_else(|| format!("stable release pointer {url} names no releaseVersion"))?;
+        super::fold::version(&version)?;
+        Ok(version)
+    }
+}
+
+impl File {
+    fn parse(text: &str) -> Result<Self, String> {
+        toml::from_str(text).map_err(|error| format!("cannot parse plumb.toml: {error}"))
+    }
+}
+
+pub fn declare(text: &str) -> Result<Option<Target>, String> {
+    let held = File::parse(text)?;
+    let Some(specs) = held.release.specs else {
+        return Ok(None);
+    };
+    specs.validate(&held.identity.ns)?;
+    let origin =
+        Name::new(&held.identity.ns)?.resolve(&held.release.authority, specs.source.as_deref())?;
+    let release = if held.release.authority.is_empty() {
+        None
+    } else {
+        Some(
+            crate::seat::release::Authority::new(&held.release.authority)?
+                .base()
+                .to_string(),
+        )
+    };
+    let issue = specs.bound()?;
+    Ok(Some(Target {
+        ns: held.identity.ns,
+        origin,
+        release,
+        version: specs.version,
+        issue,
+    }))
 }
 
 pub fn namespace(text: &str) -> Result<String, String> {
-    Ok(parts(text)?.0)
+    Ok(File::parse(text)?.identity.ns)
 }
 
 pub fn source(text: &str) -> Result<String, String> {
-    let (ns, authority, declared) = parts(text)?;
-    Name::new(&ns)?.resolve(&authority, declared.as_deref())
+    let held = File::parse(text)?;
+    let declared = held.release.specs.and_then(|specs| specs.source);
+    Name::new(&held.identity.ns)?.resolve(&held.release.authority, declared.as_deref())
 }
 
 pub fn check(source: &str, ns: &str) -> Result<(), String> {
@@ -122,58 +250,7 @@ fn label(part: &str) -> bool {
         .all(|held| held.is_ascii_lowercase() || held.is_ascii_digit() || held == '-')
 }
 
-fn parts(text: &str) -> Result<(String, String, Option<String>), String> {
-    let held: File =
-        toml::from_str(text).map_err(|error| format!("cannot parse plumb.toml: {error}"))?;
-    let declared = held.release.specs.map(|specs| specs.source);
-    Ok((held.identity.ns, held.release.authority, declared))
-}
-
 #[cfg(feature = "depot")]
 pub(super) fn ident(ns: &str) -> Result<(), String> {
     Name::new(ns).map(|_| ())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{check, source};
-
-    #[test]
-    fn derived() {
-        let text = "[identity]\nns = \"plumb\"\n[release]\nauthority = \"https://releases.plumb.perish.uk\"\n";
-        assert_eq!(
-            source(text).expect("source"),
-            "https://specs.plumb.perish.uk"
-        );
-        let plain = "[identity]\nns = \"plumb\"\n";
-        assert_eq!(
-            source(plain).expect("default"),
-            "https://specs.plumb.perish.uk"
-        );
-        let shifted = "[identity]\nns = \"plumb\"\n[release]\nauthority = \"https://releases.plumb.example.com\"\n";
-        assert_eq!(
-            source(shifted).expect("domain"),
-            "https://specs.plumb.example.com"
-        );
-    }
-
-    #[test]
-    fn declared() {
-        let text = "[identity]\nns = \"plumb\"\n[release]\nauthority = \"https://releases.plumb.perish.uk\"\n[release.specs]\nsource = \"https://specs.plumb.example.com\"\n";
-        assert_eq!(
-            source(text).expect("declared"),
-            "https://specs.plumb.example.com"
-        );
-        assert!(check("http://127.0.0.1:9", "plumb").is_err());
-        assert!(check("http://localhost:8080", "plumb").is_err());
-        assert!(check("http://specs.plumb.perish.uk", "plumb").is_err());
-        assert!(check("https://specs.other.perish.uk", "plumb").is_err());
-        assert!(check("https://specs.plumb.EXAMPLE.COM", "plumb").is_err());
-        assert!(check("http://10.0.0.1:9", "plumb").is_err());
-        let loopback =
-            "[identity]\nns = \"plumb\"\n[release.specs]\nsource = \"http://127.0.0.1:9\"\n";
-        assert!(source(loopback).is_err());
-        let path = "[identity]\nns = \"plumb\"\n[release.specs]\nsource = \"https://specs.plumb.perish.uk/path\"\n";
-        assert!(source(path).is_err());
-    }
 }

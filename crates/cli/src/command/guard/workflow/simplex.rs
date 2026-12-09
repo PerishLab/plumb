@@ -1,8 +1,17 @@
+pub use super::stage::Guard;
+
 use super::tree::Tree;
+use crate::shape::layout::Held as Layout;
 use crate::shape::workflow::seal::Seal;
 use crate::shape::workflow::simplex::{Evidence, WORKSPACE};
-use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+#[derive(Debug)]
+pub struct Bound {
+    pub input: String,
+    pub specs: Option<BTreeMap<String, Vec<u8>>>,
+}
 
 pub fn workspace(tree: &Tree) -> Result<bool, String> {
     let Some(text) = tree.text("simplex.toml")? else {
@@ -66,13 +75,44 @@ struct World {
     input: String,
     producer: String,
     seals: Vec<Seal>,
+    specs: Option<Specs>,
+}
+
+#[derive(serde::Serialize)]
+struct Specs {
+    origin: String,
+    version: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    issue: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    generation: Option<String>,
+    digest: String,
 }
 
 pub fn bind(
     tree: &Tree,
     input: String,
     execution: &mut plumb::config::Execution,
-) -> Result<String, String> {
+) -> Result<Bound, String> {
+    resolve(tree, input, execution, &plumb::bucket::secure)
+}
+
+pub(crate) fn resolve(
+    tree: &Tree,
+    input: String,
+    execution: &mut plumb::config::Execution,
+    fetch: plumb::specs::Fetch<'_>,
+) -> Result<Bound, String> {
+    if tree
+        .paths()
+        .any(|path| path == "tools" || path.starts_with("tools/"))
+    {
+        return Err("guard/simplex forbids tools/ in simplex.workspace/v1".into());
+    }
+    let manifest = tree.text("plumb.toml")?;
+    if let Some(text) = manifest.as_deref() {
+        layout(text)?;
+    }
     let home = execution.environment.simplex()?;
     let identity = producer(execution)?;
     let locks = crate::catalog::set::rules()
@@ -107,75 +147,66 @@ pub fn bind(
         .collect::<Vec<_>>();
     Seal::hydrate(&home, &coords)?;
     let seals = Seal::verify(&home, &coords)?;
+    let (specs, files) = match manifest.as_deref() {
+        Some(text) => match hydrate(text, &home, fetch)? {
+            Some(loaded) => (Some(loaded.specs), Some(loaded.files)),
+            None => (None, None),
+        },
+        None => (None, None),
+    };
     let world = World {
-        schema: "plumb.simplex-world/v1",
+        schema: "plumb.simplex-world/v2",
         input,
         producer: identity,
         seals,
+        specs,
     };
     let bytes = serde_json::to_vec(&world).map_err(|error| error.to_string())?;
-    Ok(plumb::depot::sha(&bytes))
+    Ok(Bound {
+        input: plumb::depot::sha(&bytes),
+        specs: files,
+    })
 }
 
-pub struct Guard {
-    root: PathBuf,
-    prior: BTreeSet<String>,
-}
-
-impl Guard {
-    pub fn enter(root: &Path) -> Result<Self, String> {
-        Ok(Self {
-            root: root.to_path_buf(),
-            prior: untracked(root)?,
-        })
-    }
-}
-
-impl Drop for Guard {
-    fn drop(&mut self) {
-        let Ok(current) = untracked(&self.root) else {
-            return;
-        };
-        for path in current.difference(&self.prior) {
-            let full = self.root.join(path);
-            let Ok(meta) = std::fs::symlink_metadata(&full) else {
-                continue;
-            };
-            if meta.is_dir() && !meta.file_type().is_symlink() {
-                let _ = std::fs::remove_dir_all(&full);
-            } else {
-                let _ = std::fs::remove_file(&full);
+fn layout(manifest: &str) -> Result<(), String> {
+    match crate::shape::layout::parse(manifest) {
+        Layout::Stated(declared) => {
+            if let Some(seat) = declared.seats.iter().find(|seat| seat.head() == "tools") {
+                return Err(format!("guard/simplex forbids layout seat {}", seat.path));
             }
+            Ok(())
         }
+        Layout::Wrong(error) => Err(error),
+        Layout::Absent | Layout::Outside => Ok(()),
     }
 }
 
-fn untracked(root: &Path) -> Result<BTreeSet<String>, String> {
-    let output = plumb::config::detached("git")
-        .arg("-C")
-        .arg(root)
-        .args([
-            "status",
-            "--porcelain=v1",
-            "--untracked-files=normal",
-            "--ignored",
-            "-z",
-        ])
-        .output()
-        .map_err(|error| format!("cannot inspect Guard untracked state: {error}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "cannot inspect Guard untracked state: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
-    let mut found = BTreeSet::new();
-    for entry in text.split('\0').filter(|entry| entry.len() > 3) {
-        let code = &entry[..2];
-        if code == "??" || code == "!!" {
-            found.insert(entry[3..].to_string());
-        }
-    }
-    Ok(found)
+struct Loaded {
+    specs: Specs,
+    files: BTreeMap<String, Vec<u8>>,
+}
+
+fn hydrate(
+    manifest: &str,
+    home: &Path,
+    fetch: plumb::specs::Fetch<'_>,
+) -> Result<Option<Loaded>, String> {
+    let Some(target) = plumb::specs::declare(manifest)? else {
+        return Ok(None);
+    };
+    let query = target.query(fetch)?;
+    let cache = home.join("cache").join("specs");
+    let loaded =
+        plumb::specs::Session::new(&target.origin, &cache, fetch).load(&target.ns, &query, true)?;
+    let specs = Specs {
+        origin: target.origin,
+        version: loaded.version,
+        issue: query.issue.as_ref().map(|bound| bound.number),
+        generation: query.issue.map(|bound| bound.generation),
+        digest: loaded.digest,
+    };
+    Ok(Some(Loaded {
+        specs,
+        files: loaded.files,
+    }))
 }

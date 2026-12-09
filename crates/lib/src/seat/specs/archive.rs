@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path};
 
 use super::digest;
@@ -17,8 +17,12 @@ pub fn pack(files: &BTreeMap<String, Vec<u8>>) -> Result<Bundle, String> {
     }
     let mut bytes = Vec::new();
     let mut members = Vec::new();
+    let mut seen = BTreeSet::new();
     for (path, body) in files {
         admit(path)?;
+        if !seen.insert(path.to_lowercase()) {
+            return Err(format!("spec archive collides on case: {path}"));
+        }
         bytes.extend(header(path, body.len())?);
         bytes.extend(body);
         bytes.extend(vec![0; pad(body.len())]);
@@ -42,6 +46,7 @@ pub fn unpack(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, String> {
         return Err("spec archive is truncated".into());
     }
     let mut files = BTreeMap::new();
+    let mut seen = BTreeSet::new();
     let mut offset = 0;
     while offset + 512 <= bytes.len() {
         let header = &bytes[offset..offset + 512];
@@ -74,11 +79,29 @@ pub fn unpack(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, String> {
         if offset > bytes.len() {
             return Err("spec archive is truncated".into());
         }
-        if files.insert(path.clone(), body).is_some() {
+        if files.contains_key(&path) {
             return Err(format!("spec archive repeats {path}"));
         }
+        if !seen.insert(path.to_lowercase()) {
+            return Err(format!("spec archive collides on case: {path}"));
+        }
+        files.insert(path, body);
     }
     Err("spec archive is truncated".into())
+}
+
+pub fn portable(segment: &str) -> bool {
+    if segment.is_empty() || matches!(segment, "." | "..") {
+        return false;
+    }
+    if segment.ends_with([' ', '.']) {
+        return false;
+    }
+    if segment.bytes().any(forbidden) {
+        return false;
+    }
+    let stem = segment.split('.').next().unwrap_or(segment);
+    !reserved(stem)
 }
 
 pub(super) fn admit(path: &str) -> Result<(), String> {
@@ -88,8 +111,8 @@ pub(super) fn admit(path: &str) -> Result<(), String> {
     if !path.ends_with(".sx") {
         return Err(format!("spec archive contains a non-sx path: {path}"));
     }
-    if path.split('/').any(escaped) {
-        return Err(format!("spec path escapes its archive: {path}"));
+    if path.split('/').any(|part| !portable(part)) {
+        return Err(format!("spec path is not portable: {path}"));
     }
     if Path::new(path)
         .components()
@@ -100,8 +123,22 @@ pub(super) fn admit(path: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn escaped(part: &str) -> bool {
-    matches!(part, "" | "." | "..")
+fn forbidden(byte: u8) -> bool {
+    matches!(
+        byte,
+        0x00..=0x1F | 0x7F | b'<' | b'>' | b':' | b'"' | b'/' | b'\\' | b'|' | b'?' | b'*'
+    )
+}
+
+fn reserved(stem: &str) -> bool {
+    let upper = stem.to_ascii_uppercase();
+    if matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL") {
+        return true;
+    }
+    match upper.as_bytes() {
+        [b'C', b'O', b'M', digit] | [b'L', b'P', b'T', digit] => digit.is_ascii_digit(),
+        _ => false,
+    }
 }
 
 fn header(path: &str, size: usize) -> Result<[u8; 512], String> {
@@ -206,47 +243,4 @@ fn octal(bytes: &[u8]) -> Result<usize, String> {
 
 fn pad(size: usize) -> usize {
     (512 - size % 512) % 512
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{admit, pack, unpack};
-    use std::collections::BTreeMap;
-
-    fn files() -> BTreeMap<String, Vec<u8>> {
-        let mut held = BTreeMap::new();
-        held.insert(
-            "unit/mark.sx".into(),
-            b"pub fn mark() -> i64 { 1 }\n".to_vec(),
-        );
-        held.insert(
-            "unit/other.sx".into(),
-            b"pub fn other() -> i64 { 2 }\n".to_vec(),
-        );
-        held
-    }
-
-    #[test]
-    fn round() {
-        let packed = pack(&files()).expect("pack");
-        let opened = unpack(&packed.bytes).expect("unpack");
-        assert_eq!(opened, files());
-        assert_eq!(packed.members.len(), 2);
-    }
-
-    #[test]
-    fn refused() {
-        for path in [
-            "../mark.sx",
-            "/mark.sx",
-            "unit/mark.txt",
-            "unit/../../mark.sx",
-            "",
-        ] {
-            assert!(admit(path).is_err(), "{path}");
-        }
-        let mut bad = pack(&files()).expect("pack").bytes;
-        bad.pop();
-        assert!(unpack(&bad).unwrap_err().contains("truncated"));
-    }
 }

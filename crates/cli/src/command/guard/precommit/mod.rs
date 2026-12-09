@@ -4,6 +4,8 @@ mod cache;
 pub(crate) mod cargo;
 mod environment;
 pub(crate) mod hook;
+#[cfg(test)]
+mod probe;
 mod suite;
 pub(crate) mod tree;
 mod world;

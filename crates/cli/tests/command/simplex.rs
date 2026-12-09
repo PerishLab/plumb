@@ -1,26 +1,9 @@
 #[cfg(unix)]
-use crate::configuration::support;
+mod guard;
+
 use serde_json::Value;
 use std::path::Path;
 use std::process::{Command, Output};
-
-#[cfg(unix)]
-const SPEC: &str = "[identity]\nns = \"simplex\"\n\
-    [[layout.seat]]\npath = \"lemmas/*\"\nanchor = [\"simplex.toml\"]\n\
-    [[layout.seat]]\npath = \"apps/*\"\nanchor = [\"main.sx\"]\n\
-    [[layout.seat]]\npath = \"tools\"\nanchor = [\"guard.sx\"]\n\
-    [[layout.file]]\nname = [\"simplex.toml\"]\n\
-    [release]\nauthority = \"https://releases.simplex.perish.uk\"\n\
-    binaries = [\"probe\"]\ntargets = [\"x86_64-unknown-linux-gnu\"]\n[release.simplex]\n";
-
-#[cfg(unix)]
-const MARK: &str = "pub fn mark() -> i64 {\n    42\n}\n";
-#[cfg(unix)]
-const ENTRY: &str = "import parcel.mark\n\npub fn main() -> i64 {\n    mark.mark() - 42\n}\n";
-#[cfg(unix)]
-const WORKSPACE: &str = "schema = \"simplex.workspace/v1\"\nlemmas = [\"parcel\"]\napps = [\"probe\"]\ntools = [\"guard\"]\n";
-#[cfg(unix)]
-const DEP: &str = "\n[dependencies]\ncore = { scope = \"perish\", name = \"core\", version = \"0.1.0\", channel = \"stable\" }\n";
 
 struct Seat<'a>(&'a Path);
 
@@ -77,12 +60,11 @@ impl Seat<'_> {
 
     fn run(&self, home: &Path, args: &[&str], store: Option<&Path>) -> Output {
         let bin = Path::new(env!("CARGO_BIN_EXE_plumb")).parent().unwrap();
-        let path = format!(
-            "{}:{}:{}",
-            home.join("tools").display(),
-            bin.display(),
-            std::env::var("PATH").unwrap_or_default()
-        );
+        let mut dirs = vec![home.join("tools"), bin.to_path_buf()];
+        if let Some(existing) = std::env::var_os("PATH") {
+            dirs.extend(std::env::split_paths(&existing));
+        }
+        let path = std::env::join_paths(dirs).expect("PATH");
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_plumb"));
         cmd.args(args)
             .current_dir(self.0)
@@ -200,109 +182,51 @@ fn admission() {
         msgs.iter().any(|m| m.contains("exact 4-tuple table")),
         "{msgs:?}"
     );
-}
 
-#[cfg(unix)]
-fn publish(store: &Path) {
-    let dep = tempfile::tempdir().unwrap();
-    let seat = Seat(dep.path());
+    seat.write("lemmas/parcel/simplex.toml", &manifest(""));
+    seat.write("tools/guard.sx", "pub fn main() -> i64 { 0 }\n");
     seat.write(
         "simplex.toml",
-        "schema = \"simplex.workspace/v1\"\nlemmas = [\"core\"]\n",
+        "schema = \"simplex.workspace/v1\"\nlemmas = [\"parcel\"]\ntools = [\"guard\"]\nmembers = [\"tools/guard\", \"lemmas/..\\\\tools\"]\n",
     );
     seat.write(
-        "lemmas/core/simplex.toml",
-        &manifest("").replace("parcel", "core"),
+        "plumb.toml",
+        "[identity]\nns = \"simplex\"\n[[layout.seat]]\npath = \"lemmas/*\"\n[[layout.seat]]\npath = \"tools\"\n[release]\nauthority = \"https://releases.simplex.perish.uk\"\nbinaries = [\"probe\"]\ntargets = [\"x86_64-unknown-linux-gnu\"]\n[release.simplex]\n",
     );
-    seat.write("lemmas/core/mark.sx", "pub fn mark() -> i64 {\n    1\n}\n");
-    let out = Command::new("simplex")
-        .args(["publish", "lemmas/core", "--home", store.to_str().unwrap()])
-        .current_dir(dep.path())
-        .output()
-        .unwrap();
-    assert!(out.status.success());
-}
-
-#[cfg(unix)]
-#[test]
-fn guard() {
-    let ok = Command::new("simplex").arg("--version").output();
-    if !ok.is_ok_and(|o| o.status.success()) {
-        return;
-    }
-    let fixture = tempfile::tempdir().unwrap();
-    let seat = Seat(fixture.path());
-    let home = tempfile::tempdir().unwrap();
-    let tools = home.path().join("tools");
-    std::fs::create_dir_all(&tools).unwrap();
-    support::executable(&tools.join("ectropy"), "#!/bin/sh\necho clean\n");
-    for (rel, body) in [
-        ("simplex.toml", WORKSPACE),
-        ("lemmas/parcel/mark.sx", MARK),
-        ("apps/probe/main.sx", ENTRY),
-        ("tools/guard.sx", ENTRY),
-        ("plumb.toml", SPEC),
-        ("AGENTS.md", support::CHARTER),
-        ("LICENSE", "MIT\n"),
-        (".gitignore", ""),
-    ] {
-        seat.write(rel, body);
-    }
-    seat.write("lemmas/parcel/simplex.toml", &manifest(""));
-    seat.git(&["init", "-q", "-b", "feature/simplex"]);
-    seat.git(&[
-        "remote",
-        "add",
-        "origin",
-        "https://github.com/PerishLab/simplex.git",
-    ]);
-    support::hooks(seat.0);
-    support::widths(home.path());
+    seat.write("apps/probe/main.sx", "pub fn main() -> i64 { 0 }\n");
     seat.git(&["add", "."]);
-    let root = seat.0.to_str().unwrap();
-    assert!(
-        seat.run(home.path(), &["affirm", root, "--write"], None)
-            .status
-            .success()
-    );
-    seat.git(&["add", "."]);
-    let ok = seat.run(home.path(), &["guard", "--json"], None);
-    let err = String::from_utf8_lossy(&ok.stderr);
-    assert!(ok.status.success(), "{err}");
-    let proof: Value = serde_json::from_slice(&ok.stdout).unwrap();
-    let names: Vec<&str> = proof["actions"]
-        .as_array()
-        .unwrap()
+    let findings = seat.findings();
+    let msgs: Vec<String> = findings
         .iter()
-        .filter_map(|a| a["name"].as_str())
+        .filter(|(c, _)| c == "deps.simplex-channel-admitted")
+        .map(|(_, t)| t.clone())
         .collect();
     assert!(
-        names.contains(&"guard/simplex") && names.contains(&"guard/plumb"),
-        "{names:?}"
+        msgs.iter().any(|m| m.contains("forbids tools/")),
+        "{msgs:?}"
     );
-    for bad in [
-        "pub fn mark() -> i64 {\n        42\n}\n",
-        "pub fn mark() -> i64 { ... }\n",
-    ] {
-        seat.write("lemmas/parcel/mark.sx", bad);
-        seat.git(&["add", "lemmas/parcel/mark.sx"]);
-        assert!(!seat.run(home.path(), &["guard"], None).status.success());
-    }
-    seat.write("lemmas/parcel/mark.sx", MARK);
-    let store = home.path().join("simplex");
-    std::fs::create_dir_all(&store).unwrap();
-    publish(&store);
-    seat.write("lemmas/parcel/simplex.toml", &manifest(DEP));
-    seat.git(&["add", "."]);
-    let tar = store.join("store/perish/core/0.1.0/stable/source.tar");
-    let saved = std::fs::read(&tar).unwrap();
-    std::fs::write(&tar, b"tampered").unwrap();
-    let bad = seat.run(home.path(), &["guard"], Some(&store));
     assert!(
-        !bad.status.success() && String::from_utf8_lossy(&bad.stderr).contains("digest mismatch")
+        msgs.iter()
+            .any(|m| m.contains("simplex.toml forbids tools")),
+        "{msgs:?}"
     );
-    std::fs::write(&tar, saved).unwrap();
-    let good = seat.run(home.path(), &["guard", "--json"], None);
-    let error = String::from_utf8_lossy(&good.stderr);
-    assert!(good.status.success(), "{error}");
+    assert!(
+        msgs.iter()
+            .any(|m| m.contains("lemmas/<name> or apps/<name>")),
+        "{msgs:?}"
+    );
+    assert!(
+        msgs.iter().any(|m| m.contains("lemmas/..\\tools")),
+        "{msgs:?}"
+    );
+    assert!(
+        msgs.iter().any(|m| m.contains("forbids layout seat tools")),
+        "{msgs:?}"
+    );
+    assert!(
+        findings
+            .iter()
+            .any(|(_, t)| t.contains("[release.simplex] forbids tools/")),
+        "{findings:?}"
+    );
 }
