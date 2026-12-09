@@ -20,9 +20,8 @@ pub(crate) struct Judgment {
 pub(crate) fn check(root: &Path, execution: &Execution, scope: Scope) -> Result<Judgment, String> {
     let declaration = Declaration::read(root)?;
     let compiler = super::version(execution, &["rustc", "-vV"])?;
-    if super::host(&compiler)? != declaration.target {
-        return Err("declared lock target differs from the actual compilation host".into());
-    }
+    let host = super::host(&compiler)?;
+    admit(&declaration, host)?;
     let mut reports = Vec::new();
     for mode in &declaration.features {
         let scope = Scope {
@@ -30,35 +29,11 @@ pub(crate) fn check(root: &Path, execution: &Execution, scope: Scope) -> Result<
             ..scope.clone()
         };
         let report = super::resolve(root, execution, scope)?;
-        let at = report
-            .argv
-            .iter()
-            .position(|arg| arg == "--target")
-            .ok_or("lock report has no target")?;
-        if report.argv.get(at + 1) != Some(&declaration.target) {
-            return Err("declared lock target differs from the actual compilation host".into());
-        }
+        target(&report.argv, host)?;
         reports.push(report);
     }
     let references = references(&reports)?;
-    let reviewed = declaration
-        .review
-        .iter()
-        .map(|review| review.reference.clone())
-        .collect::<BTreeSet<_>>();
-    if references != reviewed {
-        let missing = references
-            .difference(&reviewed)
-            .cloned()
-            .collect::<Vec<_>>();
-        let stale = reviewed
-            .difference(&references)
-            .cloned()
-            .collect::<Vec<_>>();
-        return Err(format!(
-            "lock disposition mismatch; missing={missing:?}; stale={stale:?}"
-        ));
-    }
+    compare(&references, &declaration.reviewed(host))?;
     Ok(Judgment {
         schema: "plumb.lock-review/v2",
         consistent: true,
@@ -72,6 +47,38 @@ pub(crate) fn check(root: &Path, execution: &Execution, scope: Scope) -> Result<
             "lib/test duplicates may share a source reference; no individual diagnostic cfg attestation, Ectropy policy admission or Guard activation",
         ],
     })
+}
+
+pub(super) fn admit(declaration: &Declaration, host: &str) -> Result<(), String> {
+    if !declaration.contains(host) {
+        return Err("declared lock target differs from the actual compilation host".into());
+    }
+    Ok(())
+}
+
+pub(super) fn target(argv: &[String], host: &str) -> Result<(), String> {
+    let at = argv
+        .iter()
+        .position(|arg| arg == "--target")
+        .ok_or("lock report has no target")?;
+    if argv.get(at + 1).map(String::as_str) != Some(host) {
+        return Err("declared lock target differs from the actual compilation host".into());
+    }
+    Ok(())
+}
+
+pub(super) fn compare(
+    references: &BTreeSet<String>,
+    reviewed: &BTreeSet<String>,
+) -> Result<(), String> {
+    if references == reviewed {
+        return Ok(());
+    }
+    let missing = references.difference(reviewed).cloned().collect::<Vec<_>>();
+    let stale = reviewed.difference(references).cloned().collect::<Vec<_>>();
+    Err(format!(
+        "lock disposition mismatch; missing={missing:?}; stale={stale:?}"
+    ))
 }
 
 fn references(reports: &[Report]) -> Result<BTreeSet<String>, String> {

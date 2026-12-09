@@ -6,7 +6,7 @@ fn declaration<'a>(root: &'a Path, producer: &'static str) -> Declaration<'a> {
     Declaration {
         producer,
         file: root,
-        buffer: root.join("state/locus"),
+        buffer: root.join("state").join("locus"),
     }
 }
 
@@ -39,7 +39,7 @@ fn fallback() {
             "endpoint": "https://host.test",
             "key_file": writer,
             "sender": sender,
-            "path": root.path().join("state/locus.https/plumb"),
+            "path": root.path().join("state").join("locus.https").join("plumb"),
         })
     );
     let defaults = Configuration::new(settings(None), None).fallback(|| (None, None, None));
@@ -78,7 +78,12 @@ fn isolation() {
     assert_eq!(spec.options()["sender"], json!(sender));
     assert_eq!(
         spec.options()["path"],
-        json!(root.path().join("state/locus.https/concord"))
+        json!(
+            root.path()
+                .join("state")
+                .join("locus.https")
+                .join("concord")
+        )
     );
     assert!(!declared.buffer.exists());
 }

@@ -1,8 +1,10 @@
+#[cfg(unix)]
 use crate::configuration::support;
 use serde_json::Value;
 use std::path::Path;
 use std::process::{Command, Output};
 
+#[cfg(unix)]
 const SPEC: &str = "[identity]\nns = \"simplex\"\n\
     [[layout.seat]]\npath = \"lemmas/*\"\nanchor = [\"simplex.toml\"]\n\
     [[layout.seat]]\npath = \"apps/*\"\nanchor = [\"main.sx\"]\n\
@@ -11,9 +13,13 @@ const SPEC: &str = "[identity]\nns = \"simplex\"\n\
     [release]\nauthority = \"https://releases.simplex.perish.uk\"\n\
     binaries = [\"probe\"]\ntargets = [\"x86_64-unknown-linux-gnu\"]\n[release.simplex]\n";
 
+#[cfg(unix)]
 const MARK: &str = "pub fn mark() -> i64 {\n    42\n}\n";
+#[cfg(unix)]
 const ENTRY: &str = "import parcel.mark\n\npub fn main() -> i64 {\n    mark.mark() - 42\n}\n";
+#[cfg(unix)]
 const WORKSPACE: &str = "schema = \"simplex.workspace/v1\"\nlemmas = [\"parcel\"]\napps = [\"probe\"]\ntools = [\"guard\"]\n";
+#[cfg(unix)]
 const DEP: &str = "\n[dependencies]\ncore = { scope = \"perish\", name = \"core\", version = \"0.1.0\", channel = \"stable\" }\n";
 
 struct Seat<'a>(&'a Path);
@@ -196,6 +202,7 @@ fn admission() {
     );
 }
 
+#[cfg(unix)]
 fn publish(store: &Path) {
     let dep = tempfile::tempdir().unwrap();
     let seat = Seat(dep.path());
@@ -216,6 +223,7 @@ fn publish(store: &Path) {
     assert!(out.status.success());
 }
 
+#[cfg(unix)]
 #[test]
 fn guard() {
     let ok = Command::new("simplex").arg("--version").output();

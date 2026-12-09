@@ -22,7 +22,10 @@ impl Mode {
 pub(super) struct Declaration {
     #[serde(default)]
     pub enforce: bool,
-    pub target: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub targets: Option<Vec<String>>,
     pub features: Vec<Mode>,
     #[serde(default)]
     pub review: Vec<Review>,
@@ -31,6 +34,8 @@ pub(super) struct Declaration {
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Review {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
     pub reference: String,
     pub role: Role,
     pub protocol: String,
@@ -92,9 +97,44 @@ impl Declaration {
         Ok(Some(held))
     }
 
+    pub fn contains(&self, host: &str) -> bool {
+        match (&self.target, &self.targets) {
+            (Some(single), None) => single == host,
+            (None, Some(many)) => many.iter().any(|value| value == host),
+            _ => false,
+        }
+    }
+
+    pub fn reviewed(&self, host: &str) -> BTreeSet<String> {
+        self.review
+            .iter()
+            .filter(|review| match (&self.target, &review.target) {
+                (Some(single), None) => single == host,
+                (_, Some(value)) => value == host,
+                (None, None) => false,
+            })
+            .map(|review| review.reference.clone())
+            .collect()
+    }
+
+    fn hosts(&self) -> Result<Hosts<'_>, String> {
+        match (&self.target, &self.targets) {
+            (Some(single), None) => {
+                if !triple(single) {
+                    return Err("guard.lock target must be a nonempty trimmed target triple".into());
+                }
+                Ok(Hosts::One(single))
+            }
+            (None, Some(many)) => Ok(Hosts::Many(listed(many)?)),
+            (Some(_), Some(_)) => Err("guard.lock cannot declare both target and targets".into()),
+            (None, None) => Err("guard.lock needs either target or targets".into()),
+        }
+    }
+
     fn validate(&self, root: &Path) -> Result<(), String> {
-        if self.target.trim().is_empty() || self.features.is_empty() {
-            return Err("guard.lock needs a target and at least one feature selection".into());
+        let hosts = self.hosts()?;
+        if self.features.is_empty() {
+            return Err("guard.lock needs at least one feature selection".into());
         }
         let unique: BTreeSet<_> = self.features.iter().collect();
         if unique.len() != self.features.len() {
@@ -105,10 +145,55 @@ impl Declaration {
             if !hex(&review.reference) || !references.insert(&review.reference) {
                 return Err("lock reviews need unique SHA-256 reference identities".into());
             }
+            hosts.admit(review.target.as_deref())?;
             review.validate(root)?;
         }
         Ok(())
     }
+}
+
+enum Hosts<'a> {
+    One(&'a str),
+    Many(BTreeSet<&'a str>),
+}
+
+impl Hosts<'_> {
+    fn admit(&self, target: Option<&str>) -> Result<(), String> {
+        match (self, target) {
+            (Self::One(_), None) => Ok(()),
+            (Self::One(single), Some(value)) if value == *single => Ok(()),
+            (Self::One(_), Some(_)) => {
+                Err("lock review target must match declared guard.lock target".into())
+            }
+            (Self::Many(_), None) => Err(
+                "lock review requires an explicit target when guard.lock declares targets".into(),
+            ),
+            (Self::Many(many), Some(value)) if many.contains(value) => Ok(()),
+            (Self::Many(_), Some(_)) => {
+                Err("lock review target is not declared in guard.lock targets".into())
+            }
+        }
+    }
+}
+
+fn listed(many: &[String]) -> Result<BTreeSet<&str>, String> {
+    if many.is_empty() {
+        return Err("guard.lock targets must be nonempty".into());
+    }
+    let mut unique = BTreeSet::new();
+    for value in many {
+        if !triple(value) {
+            return Err("guard.lock targets must contain nonempty trimmed target triples".into());
+        }
+        if !unique.insert(value.as_str()) {
+            return Err("guard.lock repeats a target".into());
+        }
+    }
+    Ok(unique)
+}
+
+fn triple(value: &str) -> bool {
+    !value.is_empty() && value.trim() == value
 }
 
 impl Review {

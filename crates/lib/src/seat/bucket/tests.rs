@@ -75,10 +75,12 @@ fn timeout(
     );
     assert!(elapsed >= Duration::from_secs(10));
     if let Err(error) = server.expect("client timed out; fixture server must not panic") {
-        assert!(matches!(
-            error.kind(),
+        let kind = error.kind();
+        let disconnected = matches!(
+            kind,
             io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset
-        ));
+        ) || (cfg!(windows) && kind == io::ErrorKind::ConnectionAborted);
+        assert!(disconnected, "fixture server: {error:?}");
     }
 }
 

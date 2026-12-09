@@ -230,24 +230,27 @@ mod tests {
             "binary simplex requires apps/simplex/main.sx",
         );
         plant(root, false);
-        std::fs::remove_file(root.join("simplex.toml")).unwrap();
-        std::fs::write(root.join("held.toml"), "").unwrap();
-        std::os::unix::fs::symlink("held.toml", root.join("simplex.toml")).unwrap();
-        refused(
-            root,
-            &format!("{HEAD}[release.simplex]\n"),
-            "requires a regular simplex.toml",
-        );
-        plant(root, false);
-        std::fs::remove_file(root.join("apps/simplex/main.sx")).unwrap();
-        std::fs::write(root.join("apps/simplex/held.sx"), "").unwrap();
-        std::os::unix::fs::symlink("held.sx", root.join("apps/simplex/main.sx")).unwrap();
-        refused(
-            root,
-            &format!("{HEAD}[release.simplex]\n"),
-            "binary simplex requires apps/simplex/main.sx",
-        );
-        plant(root, false);
+        #[cfg(unix)]
+        {
+            std::fs::remove_file(root.join("simplex.toml")).unwrap();
+            std::fs::write(root.join("held.toml"), "").unwrap();
+            std::os::unix::fs::symlink("held.toml", root.join("simplex.toml")).unwrap();
+            refused(
+                root,
+                &format!("{HEAD}[release.simplex]\n"),
+                "requires a regular simplex.toml",
+            );
+            plant(root, false);
+            std::fs::remove_file(root.join("apps/simplex/main.sx")).unwrap();
+            std::fs::write(root.join("apps/simplex/held.sx"), "").unwrap();
+            std::os::unix::fs::symlink("held.sx", root.join("apps/simplex/main.sx")).unwrap();
+            refused(
+                root,
+                &format!("{HEAD}[release.simplex]\n"),
+                "binary simplex requires apps/simplex/main.sx",
+            );
+            plant(root, false);
+        }
         refused(
             root,
             "[identity]\nns = \"simplex\"\n[release]\nauthority = \"https://releases.simplex.perish.uk\"\nbinaries = [\"simplex\"]\ntargets = [\"aarch64-unknown-linux-musl\"]\n[release.simplex]\n",

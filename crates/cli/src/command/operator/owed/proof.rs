@@ -174,7 +174,7 @@ fn skilled(skill: bool) -> Spec {
 }
 
 fn brief(home: &Path, version: &str) {
-    let path = home.join(".grok/skills/demo");
+    let path = home.join(".grok").join("skills").join("demo");
     std::fs::create_dir_all(&path).expect("seat");
     std::fs::write(
         path.join("metadata.json"),
@@ -214,7 +214,11 @@ fn observation() {
         observed,
         format!(
             "observed on this machine, not owed:\n  grok seat {} holds the v1.0.0 brief, below v1.1.0: {}",
-            home.path().join(".grok/skills/demo").display(),
+            home.path()
+                .join(".grok")
+                .join("skills")
+                .join("demo")
+                .display(),
             phrase(&spec, "install", &stable.marker)
         )
     );
@@ -249,25 +253,34 @@ fn phrase(spec: &Spec, action: &str, marker: &str) -> String {
 }
 
 fn planted(home: &Path) {
-    let path = home.join(".local/share/demo");
+    let path = home.join(".local").join("share").join("demo");
     std::fs::create_dir_all(&path).expect("share");
     std::fs::write(path.join(".demo-manager"), "").expect("mark");
 }
 
-fn advice(spec: Spec, home: &Path, owned: bool) -> String {
-    if owned {
-        planted(home);
-    }
+fn advice(spec: Spec, home: &Path) -> String {
     brief(home, "v1.0.0");
     observed(&spec, "v1.1.0", Some(home)).expect("seen")
 }
 
 #[test]
 fn upgrade() {
+    if let Some(home) = std::env::var_os("PLUMB_OWED_FIXTURE") {
+        let home = Path::new(&home);
+        planted(home);
+        let spec = skilled(true);
+        let seen = advice(spec.clone(), home);
+        assert!(seen.contains(&phrase(&spec, "update", "v1.1.0")), "{seen}");
+        return;
+    }
     let home = tempfile::tempdir().expect("home");
-    let spec = skilled(true);
-    let seen = advice(spec.clone(), home.path(), true);
-    assert!(seen.contains(&phrase(&spec, "update", "v1.1.0")), "{seen}");
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "command::operator::owed::proof::upgrade"])
+        .env("PLUMB_OWED_FIXTURE", home.path())
+        .env("LOCALAPPDATA", home.path().join(".local").join("share"))
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
 }
 
 #[test]
@@ -275,7 +288,7 @@ fn fallback() {
     let home = tempfile::tempdir().expect("home");
     let mut spec = skilled(true);
     spec.authority.clear();
-    let seen = advice(spec, home.path(), false);
+    let seen = advice(spec, home.path());
     assert!(
         seen.contains("install demo v1.1.0, then run demo skill upgrade"),
         "{seen}"
@@ -287,7 +300,7 @@ fn trimmed() {
     let home = tempfile::tempdir().expect("home");
     let mut spec = skilled(true);
     spec.authority.push('/');
-    let seen = advice(spec, home.path(), false);
+    let seen = advice(spec, home.path());
     assert!(
         seen.contains("/manage.sh") || seen.contains("/manage.ps1"),
         "{seen}"

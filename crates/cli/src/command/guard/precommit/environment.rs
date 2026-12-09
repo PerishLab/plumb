@@ -200,7 +200,7 @@ mod tests {
         )
         .unwrap();
         std::fs::write(root.path().join("probe.cjs"),
-            r#"const fs=require('node:fs');if(process.env.WHARF_PACKAGES_TOKEN)process.exit(10);const p=process.env.NPM_CONFIG_USERCONFIG||process.env.npm_config_userconfig;if(!p||fs.readFileSync(p,'utf8').includes('SYNTHETIC_ONLY_SAFE'))process.exit(11); const {spawnSync}=require('node:child_process'); if(!process.env.CARGO_TARGET_DIR)process.exit(9); const child=spawnSync('cargo',['--version'],{env:{...process.env,npm_config_node_gyp:'parent-generated'}}); process.stdout.write(child.stdout); process.stderr.write(child.stderr); process.exit(child.status ?? 8);"#).unwrap();
+            r#"const fs=require('node:fs');if(process.env.WHARF_PACKAGES_TOKEN)process.exit(10);let p=process.env.NPM_CONFIG_USERCONFIG||process.env.npm_config_userconfig;if(process.platform==='win32'&&p==='NUL')p=String.raw`\\.\NUL`;if(!p||fs.readFileSync(p,'utf8').includes('SYNTHETIC_ONLY_SAFE'))process.exit(11); const {spawnSync}=require('node:child_process'); if(!process.env.CARGO_TARGET_DIR)process.exit(9); const child=spawnSync('cargo',['--version'],{env:{...process.env,npm_config_node_gyp:'parent-generated'}}); process.stdout.write(child.stdout); process.stderr.write(child.stderr); process.exit(child.status ?? 8);"#).unwrap();
         let output = execution
             .command("pnpm")
             .unwrap()
