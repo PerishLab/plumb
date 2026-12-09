@@ -4,12 +4,14 @@ use std::path::PathBuf;
 
 const HOME: &str = "SIMPLEX_HOME";
 
-const BASE: [&str; 15] = [
+const BASE: [&str; 17] = [
     "PATH",
     "HOME",
     "USERPROFILE",
     "SystemRoot",
     "SYSTEMROOT",
+    "ProgramData",
+    "PROGRAMDATA",
     "WINDIR",
     "COMSPEC",
     "PATHEXT",
@@ -240,5 +242,18 @@ mod tests {
             assert_eq!(execution.environment.get(HOME), home.to_str());
         }
         assert_eq!(evidence[0], evidence[1]);
+    }
+
+    #[test]
+    fn inherited() {
+        for name in [
+            "cargo", "oci", "packages", "pnpm", "probe", "registry", "simplex",
+        ] {
+            let held = contract(name)
+                .unwrap()
+                .capture([("ProgramData".into(), "C:\\ProgramData".into())])
+                .unwrap();
+            assert_eq!(held.get("ProgramData"), Some("C:\\ProgramData"), "{name}");
+        }
     }
 }

@@ -33,14 +33,18 @@ pub(super) fn file() -> Option<PathBuf> {
     Some(home.join("plumb.toml"))
 }
 
-pub(super) fn layer(inputs: &Inputs<'_>) -> Result<Option<(Source, String)>, String> {
+pub(super) fn layer(
+    argument: Option<&str>,
+    file: Option<&Path>,
+    get: &dyn Fn(&str) -> Option<String>,
+) -> Result<Option<(Source, String)>, String> {
     let prefix = Declared::prefix();
-    let configured = configured(inputs.file)?;
-    let environment = Declared::lookup(&prefix, inputs.get)
+    let configured = configured(file)?;
+    let environment = Declared::lookup(&prefix, get)
         .map_err(|error| error.to_string())?
         .instance
         .flatten();
-    if let Some(value) = inputs.argument {
+    if let Some(value) = argument {
         let id = admit(value, "--instance-id")?;
         return Ok(Some((source("argument", None), id)));
     }
