@@ -127,6 +127,8 @@ skill 在上一世代之上为该次发布写成。
 已发布 skill 从不声称匹配二进制未提供的强制。
 Wharf 是 Depot 与发行记录的唯一写入者。本仓库不携带工作流副本或发行密钥。
 
+`plumb specs` 解析单元规格权威 `https://specs.<ns>.<domain>`。优先读 `[release.specs] source`；否则从 `[release] authority` 的 `releases.<ns>.<domain>` 换成 `specs`，再缺省 `https://specs.<ns>.perish.uk`。凭证席位 `PLUMB_SPECS_*` 用 `If-None-Match: *` 只创建写入 `.sx` 档案与 sha256 seal；同一键上的不同字节 fail-closed，相同摘要与 generation 重放成功。无写凭证的 `pull` 以 HTTPS GET 取得 standing `vX.Y.Z` 基线、已合入的 pre-release overlay 序列，以及可选的 Issue `#N` generation，逐项校验 sha256，落入 `$SIMPLEX_HOME/cache/specs`（未设置时为 `$HOME/.simplex/cache/specs`）。再次拉取已缓存的不可变摘要不再发起 GET；缓存索引在 `--refresh` 见到新 overlay 时可以替换，对象字节保持只创建。overlay 按基线版本分键（`v1/<ns>/overlays/<version>/<sequence>.json`）。`fold` 把该基线上已合入的 overlay 折成下一枚 `Z` 基线；`Y` 演进必须带审计记录，路径退役只在该次回卷合法。新基线从空序列开始，不重放上一基线的 overlay。
+
 ### 配置、观测与状态
 
 有状态工具只保留一个 data home，按四层配置解析；终局形态从声明身份派生。

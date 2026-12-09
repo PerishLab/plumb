@@ -129,6 +129,7 @@ pub(crate) fn execute(command: Command) -> i32 {
         Command::Ship { deed } => ship::run(deed),
         Command::Depot { deed } => depot::run(deed),
         Command::Cache { deed } => cache::run(deed),
+        Command::Specs { deed } => release::specs::run(deed),
     }
 }
 

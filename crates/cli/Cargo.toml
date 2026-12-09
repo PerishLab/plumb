@@ -42,6 +42,10 @@ path = "tests/operator/observation/main.rs"
 name = "repository"
 path = "tests/repository/main.rs"
 
+[[test]]
+name = "specs"
+path = "tests/specs/main.rs"
+
 [dependencies]
 radicula-config = { version = "0", registry = "perish" }
 runseal = { version = "0", registry = "perish" }

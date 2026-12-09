@@ -6,6 +6,7 @@ pub mod depot;
 pub mod record;
 pub mod release;
 pub mod replace;
+pub mod specs;
 
 pub use plumb_macro::{bytes, catalogue, resource};
 

@@ -1,0 +1,31 @@
+Resolve, lodge, and fold unit-spec generations at https://specs.<ns>.<domain>.
+
+The authority comes from [release.specs] source when that table is present.
+Otherwise it is derived from [release] authority by replacing the releases host
+label with specs, and defaults to https://specs.<ns>.perish.uk. Plaintext HTTP
+origins are rejected.
+
+Lodge writes a pure .sx archive and its seal with If-None-Match: *. An
+immutable key that already holds different bytes fails closed. Replaying the
+same digest and generation reads the stored object and succeeds. The credential
+seat is PLUMB_SPECS_ENDPOINT, PLUMB_SPECS_BUCKET, PLUMB_SPECS_ACCESS_KEY_ID, and
+PLUMB_SPECS_SECRET_ACCESS_KEY or PLUMB_SPECS_SECRET_ACCESS_KEY_FILE. A Runseal
+profile injects that seat for verifier and coordinator.
+
+Pull needs no write credential. It fetches the standing vX.Y.Z baseline, the
+overlay sequence merged onto that baseline, and an optional issue generation,
+checks every sha256, and stores the objects under $SIMPLEX_HOME/cache/specs.
+When SIMPLEX_HOME is unset the cache is $HOME/.simplex/cache/specs. Immutable
+blobs stay create-only. The cache index may be replaced when --refresh sees a
+new overlay. A second pull of the same immutable set does not repeat those
+GETs. A digest mismatch, a short body, a non-.sx member, or a path that
+escapes the archive fails closed.
+
+Merge binds an issue generation to one baseline version. The object key is
+v1/<ns>/overlays/<version>/<sequence>.json. A folded or rolled baseline starts
+an empty sequence and does not replay the previous baseline's overlays.
+
+Fold turns the standing baseline plus the overlays merged onto it into the
+next patch baseline. A minor version requires --audit. --retire is only valid
+on that audited rollover. --publish writes the new baseline with the same
+create-only seat.
