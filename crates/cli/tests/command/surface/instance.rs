@@ -122,3 +122,35 @@ fn described() {
     assert!(text.contains("--instance-id"));
     assert!(text.contains("PLUMB_INSTANCE_ID"));
 }
+
+#[test]
+fn clean() {
+    let home = tempfile::tempdir().unwrap();
+    let invoke = |args: &[&str], variable: Option<&str>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_plumb"));
+        command
+            .arg("instance")
+            .args(args)
+            .env("PLUMB_HOME", home.path())
+            .env_remove("PLUMB_INSTANCE_ID")
+            .env_remove("ProgramData")
+            .env_remove("PROGRAMDATA");
+        if let Some(value) = variable {
+            command.env("PLUMB_INSTANCE_ID", value);
+        }
+        command.output().unwrap()
+    };
+
+    let argued = json(&invoke(&["--json", "--instance-id", "argued"], None));
+    assert_eq!(argued["id"], "argued");
+    assert_eq!(argued["source"]["kind"], "argument");
+
+    let enved = json(&invoke(&["--json"], Some("enved")));
+    assert_eq!(enved["id"], "enved");
+    assert_eq!(enved["source"]["kind"], "environment");
+
+    std::fs::write(home.path().join("plumb.toml"), "instance_id = \"filed\"\n").unwrap();
+    let filed = json(&invoke(&["--json"], None));
+    assert_eq!(filed["id"], "filed");
+    assert_eq!(filed["source"]["kind"], "configuration");
+}
