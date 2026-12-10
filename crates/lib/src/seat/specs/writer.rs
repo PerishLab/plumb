@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
 
 use super::archive;
+use super::authority::Manifest;
 use super::cache;
-use super::digest;
 use super::fold::{Baseline, Next, Snapshot};
 use super::seal::{self, Claim, Seal};
 use super::session::Session;
 use crate::seat::bucket::{Condition, Control, Outcome, Policy};
+
+mod overlay;
 
 #[derive(Clone, Debug)]
 pub struct Receipt {
@@ -39,10 +41,23 @@ impl<'a> Writer<'a> {
     }
 
     pub fn open() -> Result<Control, String> {
+        Self::connect(field("BUCKET")?)
+    }
+
+    pub fn declared(manifest: &Manifest) -> Result<Control, String> {
+        let explicit = match std::env::var("PLUMB_SPECS_BUCKET") {
+            Ok(value) => Some(value),
+            Err(std::env::VarError::NotPresent) => None,
+            Err(error) => return Err(format!("cannot read PLUMB_SPECS_BUCKET: {error}")),
+        };
+        Self::connect(manifest.bucket(explicit)?)
+    }
+
+    fn connect(bucket: String) -> Result<Control, String> {
         Control::new(
             field("ACCESS_KEY_ID")?,
             secret()?,
-            field("BUCKET")?,
+            bucket,
             field("ENDPOINT")?,
         )
     }
@@ -79,45 +94,11 @@ impl<'a> Writer<'a> {
         )?;
         let key = seal::issue(ns, number, &generation);
         self.put(&key, &body, "application/json")?;
+        self.verify(&key, &body)?;
+        self.verify(&seal::object(&bundle.digest), &bundle.bytes)?;
         Ok(Receipt {
             generation,
             digest: bundle.digest,
-            key,
-        })
-    }
-
-    pub fn merge(&self, ns: &str, binding: &Binding<'_>) -> Result<Receipt, String> {
-        super::authority::ident(ns)?;
-        seal::hex(binding.generation, "spec generation")?;
-        super::fold::version(binding.version)?;
-        if binding.number == 0 || binding.sequence == 0 {
-            return Err("spec overlay sequence is empty".into());
-        }
-        self.prior(ns, binding.version, binding.sequence)?;
-        let issue = seal::issue(ns, binding.number, binding.generation);
-        let payload = self.read(&issue)?;
-        let mut seal = Seal::parse(&payload)?;
-        if seal.kind != "issue" || seal.ns != ns {
-            return Err("spec issue seal does not match".into());
-        }
-        if seal.issue != Some(binding.number)
-            || seal.generation.as_deref() != Some(binding.generation)
-        {
-            return Err("spec issue seal does not match".into());
-        }
-        let archived = self.read(&seal::object(&seal.digest))?;
-        if digest(&archived) != seal.digest || archived.len() as u64 != seal.size {
-            return Err("spec digest mismatch".into());
-        }
-        seal.kind = "overlay".into();
-        seal.sequence = Some(binding.sequence);
-        seal.version = Some(binding.version.to_string());
-        let body = seal.encode()?;
-        let key = seal::overlay(ns, binding.version, binding.sequence);
-        self.put(&key, &body, "application/json")?;
-        Ok(Receipt {
-            generation: binding.generation.to_string(),
-            digest: digest(&archived),
             key,
         })
     }
@@ -165,18 +146,9 @@ impl<'a> Writer<'a> {
         }
     }
 
-    fn prior(&self, ns: &str, version: &str, sequence: u64) -> Result<(), String> {
-        let Some(previous) = sequence.checked_sub(1).filter(|held| *held > 0) else {
-            return Ok(());
-        };
-        let key = seal::overlay(ns, version, previous);
-        let payload = self.read(&key)?;
-        let seal = Seal::parse(&payload)?;
-        if seal.kind != "overlay" || seal.ns != ns {
-            return Err(format!("spec overlay {previous} does not match"));
-        }
-        if seal.sequence != Some(previous) || seal.version.as_deref() != Some(version) {
-            return Err(format!("spec overlay {previous} does not match"));
+    fn verify(&self, key: &str, body: &[u8]) -> Result<(), String> {
+        if self.read(key)? != body {
+            return Err(format!("spec object {key} failed readback verification"));
         }
         Ok(())
     }
@@ -191,6 +163,11 @@ impl<'a> Writer<'a> {
 
 impl Request<'_> {
     pub fn ratchet(&self, publish: bool) -> Result<Snapshot, String> {
+        let control = publish.then(Writer::open).transpose()?;
+        self.run(control.as_ref())
+    }
+
+    pub fn run(&self, control: Option<&Control>) -> Result<Snapshot, String> {
         let root = cache::home()?;
         let held = Session::new(self.authority, &root, super::session::TRANSPORT)
             .material(self.ns, self.from, true)?;
@@ -199,13 +176,8 @@ impl Request<'_> {
             files: held.files,
         };
         let snapshot = origin.fold(&held.overlays, self.next)?;
-        if publish {
-            Writer::new(&Writer::open()?).publish(
-                self.ns,
-                self.from,
-                &snapshot,
-                self.next.audit,
-            )?;
+        if let Some(control) = control {
+            Writer::new(control).publish(self.ns, self.from, &snapshot, self.next.audit)?;
         }
         Ok(snapshot)
     }

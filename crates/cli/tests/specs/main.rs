@@ -1,4 +1,6 @@
+mod binding;
 mod host;
+mod overlay;
 
 use host::Server;
 use plumb::specs::{Baseline, Bound, Next, Query, Session, Writer};
@@ -31,16 +33,23 @@ impl Home<'_> {
     }
 
     fn raw(&self, endpoint: &str, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_plumb"))
+        self.command(endpoint, args)
+            .env("PLUMB_SPECS_BUCKET", "specs")
+            .output()
+            .expect("plumb")
+    }
+
+    fn command(&self, endpoint: &str, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_plumb"));
+        command
             .args(args)
             .env("SIMPLEX_HOME", self.0)
             .env("PLUMB_HOME", self.0)
             .env("PLUMB_SPECS_ACCESS_KEY_ID", "access")
             .env("PLUMB_SPECS_SECRET_ACCESS_KEY", "secret")
-            .env("PLUMB_SPECS_BUCKET", "specs")
-            .env("PLUMB_SPECS_ENDPOINT", endpoint)
-            .output()
-            .expect("plumb")
+            .env_remove("PLUMB_SPECS_BUCKET")
+            .env("PLUMB_SPECS_ENDPOINT", endpoint);
+        command
     }
 
     fn invoke(&self, endpoint: &str, args: &[&str]) -> String {

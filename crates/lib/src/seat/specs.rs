@@ -13,7 +13,7 @@ mod writer;
 use sha2::Digest as _;
 
 pub use archive::{Bundle, pack, portable, unpack};
-pub use authority::{Declaration, Target, check, declare, namespace, source};
+pub use authority::{Declaration, Manifest, Target, check, declare, namespace, source};
 pub use cache::{home, place};
 pub use fold::{Baseline, Generation, Next, Snapshot};
 pub use seal::{Claim, Member, Seal};

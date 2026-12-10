@@ -109,3 +109,31 @@ fn query() {
         assert!(declare(&bad).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn bucket() {
+    use super::super::Manifest;
+
+    let identity = "[identity]\nns = 'unit-lab'\n";
+    let declared = |origin| format!("{identity}[release.specs]\nsource = '{origin}'\n");
+    let canonical = declared("https://specs.unit-lab.perish.uk");
+    assert_eq!(
+        Manifest::parse(&canonical).unwrap().bucket(None).unwrap(),
+        "perish-unit-lab-specs"
+    );
+    for text in [
+        identity.to_string(),
+        declared("https://specs.unit-lab.example.org"),
+        declared("https://specs.other.perish.uk"),
+        declared("https://specs.unit-lab.perish.uk/"),
+        declared("http://specs.unit-lab.perish.uk"),
+    ] {
+        let held = Manifest::parse(&text).unwrap();
+        assert!(
+            held.bucket(None)
+                .unwrap_err()
+                .contains("PLUMB_SPECS_BUCKET")
+        );
+        assert_eq!(held.bucket(Some("custom".into())).unwrap(), "custom");
+    }
+}

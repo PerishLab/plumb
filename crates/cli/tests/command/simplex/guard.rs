@@ -14,9 +14,9 @@ const SPEC: &str = "[identity]\nns = \"simplex\"\n\
     binaries = [\"probe\"]\ntargets = [\"x86_64-unknown-linux-gnu\"]\n[release.simplex]\n";
 
 #[cfg(unix)]
-const MARK: &str = "pub fn mark() -> i64 {\n    42\n}\n";
+const MARK: &str = "pub fn mark(seed: i64) -> i64 {\n    seed + 42\n}\n";
 #[cfg(unix)]
-const ENTRY: &str = "import parcel.mark\n\npub fn main() -> i64 {\n    mark.mark() - 42\n}\n";
+const ENTRY: &str = "import parcel.mark\n\npub fn main() -> i64 {\n    mark.mark(0) - 42\n}\n";
 #[cfg(unix)]
 const WORKSPACE: &str =
     "schema = \"simplex.workspace/v1\"\nlemmas = [\"parcel\"]\napps = [\"probe\"]\n";
@@ -35,7 +35,10 @@ fn publish(store: &Path) {
         "lemmas/core/simplex.toml",
         &manifest("").replace("parcel", "core"),
     );
-    seat.write("lemmas/core/mark.sx", "pub fn mark() -> i64 {\n    1\n}\n");
+    seat.write(
+        "lemmas/core/mark.sx",
+        "pub fn mark(seed: i64) -> i64 {\n    seed + 1\n}\n",
+    );
     let out = Command::new("simplex")
         .args(["publish", "lemmas/core", "--home", store.to_str().unwrap()])
         .current_dir(dep.path())
@@ -101,8 +104,8 @@ fn guard() {
         "{names:?}"
     );
     for bad in [
-        "pub fn mark() -> i64 {\n        42\n}\n",
-        "pub fn mark() -> i64 { ... }\n",
+        "pub fn mark(seed: i64) -> i64 {\n        seed + 42\n}\n",
+        "pub fn mark(seed: i64) -> i64 { ... }\n",
     ] {
         seat.write("lemmas/parcel/mark.sx", bad);
         seat.git(&["add", "lemmas/parcel/mark.sx"]);
