@@ -7,10 +7,15 @@ origins are rejected.
 
 Lodge writes a pure .sx archive and its seal with If-None-Match: *. An
 immutable key that already holds different bytes fails closed. Replaying the
-same digest and generation reads the stored object and succeeds. The credential
-seat is PLUMB_SPECS_ENDPOINT, PLUMB_SPECS_BUCKET, PLUMB_SPECS_ACCESS_KEY_ID, and
-PLUMB_SPECS_SECRET_ACCESS_KEY or PLUMB_SPECS_SECRET_ACCESS_KEY_FILE. A Runseal
-profile injects that seat for verifier and coordinator.
+same digest and generation succeeds. After verifying the stored archive and
+seal, lodge --bind updates issue and generation in [release.specs] in plumb.toml.
+Without --bind, lodge leaves the manifest untouched.
+
+Writes use PLUMB_SPECS_ENDPOINT, PLUMB_SPECS_ACCESS_KEY_ID, and either
+PLUMB_SPECS_SECRET_ACCESS_KEY or PLUMB_SPECS_SECRET_ACCESS_KEY_FILE.
+PLUMB_SPECS_BUCKET takes precedence. When it is unset, the bucket is
+perish-<ns>-specs and [release.specs] source must explicitly match
+https://specs.<ns>.perish.uk for the namespace in [identity] ns.
 
 Pull needs no write credential. It fetches the standing vX.Y.Z baseline, the
 overlay sequence merged onto that baseline, and an optional issue generation,
@@ -21,9 +26,14 @@ new overlay. A second pull of the same immutable set does not repeat those
 GETs. A digest mismatch, a short body, a non-.sx member, or a path that
 escapes the archive fails closed.
 
-Merge binds an issue generation to one baseline version. The object key is
-v1/<ns>/overlays/<version>/<sequence>.json. A folded or rolled baseline starts
-an empty sequence and does not replay the previous baseline's overlays.
+Merge binds an issue generation to one baseline version. If --version is
+omitted, merge uses [release.specs] version in plumb.toml. If --sequence is
+omitted, merge reads the contiguous overlays from sequence 1. An exact issue
+and generation match at the tail returns the existing key. Otherwise merge
+appends with If-None-Match: * and refuses conflicting bytes. An explicit
+--sequence requires the previous overlay when the sequence is greater than 1.
+The key is v1/<ns>/overlays/<version>/<sequence>.json. Each baseline starts
+its own overlay sequence.
 
 Fold turns the standing baseline plus the overlays merged onto it into the
 next patch baseline. A minor version requires --audit. --retire is only valid

@@ -66,7 +66,10 @@ fn reply(stream: &mut TcpStream, status: u16, reason: &str, body: &[u8]) {
 fn locate(path: &str) -> String {
     let path = path.split('?').next().unwrap_or(path);
     let path = path.trim_start_matches('/');
-    path.strip_prefix("specs/").unwrap_or(path).to_string()
+    path.strip_prefix("specs/")
+        .or_else(|| path.strip_prefix("perish-plumb-specs/"))
+        .unwrap_or(path)
+        .to_string()
 }
 
 fn authentic(headers: &BTreeMap<String, String>) -> bool {
@@ -85,6 +88,8 @@ pub(super) struct Host {
     objects: BTreeMap<String, Vec<u8>>,
     gets: Arc<AtomicUsize>,
     mark: Arc<AtomicBool>,
+    race: Option<String>,
+    corrupt: Option<String>,
 }
 
 impl Host {
@@ -107,11 +112,22 @@ impl Host {
             return;
         }
         self.mark.store(true, Ordering::Relaxed);
+        if self.race.as_deref() == Some(key) {
+            self.race = None;
+            let mut seal = plumb::specs::Seal::parse(&message.body).expect("overlay");
+            seal.issue = Some(999);
+            self.objects
+                .insert(key.to_string(), seal.encode().expect("race"));
+        }
         if self.objects.contains_key(key) {
             reply(stream, 412, "Precondition Failed", b"");
             return;
         }
         self.objects.insert(key.to_string(), message.body.clone());
+        if self.corrupt.as_deref() == Some(key) {
+            self.corrupt = None;
+            self.spoil(key.as_bytes());
+        }
         reply(stream, 200, "OK", b"");
     }
 
@@ -136,6 +152,16 @@ impl Host {
                 reply(stream, 200, "OK", b"mutated");
                 true
             }
+            "/race" => {
+                self.race = Some(String::from_utf8(message.body).expect("key"));
+                reply(stream, 200, "OK", b"armed");
+                true
+            }
+            "/corrupt" => {
+                self.corrupt = Some(String::from_utf8(message.body).expect("key"));
+                reply(stream, 200, "OK", b"armed");
+                true
+            }
             path => {
                 let key = locate(path);
                 match message.method.as_str() {
@@ -153,6 +179,8 @@ impl Host {
             objects: BTreeMap::new(),
             gets,
             mark,
+            race: None,
+            corrupt: None,
         };
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { break };

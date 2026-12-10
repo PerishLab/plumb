@@ -1,8 +1,9 @@
+mod binding;
 mod harvest;
 
 use clap::Subcommand;
 use plumb::cli::Root;
-use plumb::specs::{Bound, Next, Receipt, Snapshot, World};
+use plumb::specs::{Bound, Manifest, Next, Receipt, Snapshot, World};
 use std::path::{Path, PathBuf};
 
 #[derive(Subcommand)]
@@ -22,6 +23,8 @@ pub enum Deed {
         dir: PathBuf,
         #[arg(long)]
         generation: Option<String>,
+        #[arg(long, help = "Bind the verified issue and generation in plumb.toml")]
+        bind: bool,
     },
     #[command(about = "Record a merged issue generation in the overlay sequence")]
     Merge {
@@ -31,10 +34,13 @@ pub enum Deed {
         issue: u64,
         #[arg(long)]
         generation: String,
-        #[arg(long)]
-        sequence: u64,
-        #[arg(long)]
-        version: String,
+        #[arg(
+            long,
+            help = "Overlay sequence (defaults to the next contiguous sequence)"
+        )]
+        sequence: Option<u64>,
+        #[arg(long, help = "Baseline version (defaults to [release.specs] version)")]
+        version: Option<String>,
     },
     #[command(about = "Fetch a baseline, its overlays, and an optional issue generation")]
     Pull {
@@ -88,31 +94,49 @@ impl<'a> Seat<'a> {
         dir: &Path,
         issue: u64,
         generation: Option<&str>,
+        bind: bool,
     ) -> Result<Receipt, String> {
         let text = document(self.root)?;
-        let ns = plumb::specs::namespace(&text)?;
+        let manifest = Manifest::parse(&text)?;
+        let ns = manifest.namespace();
+        if bind && i64::try_from(issue).is_err() {
+            return Err("spec issue number exceeds TOML integer range".into());
+        }
         let files = harvest::units(dir)?;
-        let control = plumb::specs::Writer::open()?;
-        plumb::specs::Writer::new(&control).lodge(&ns, issue, &files, generation)
+        let control = plumb::specs::Writer::declared(&manifest)?;
+        let receipt = plumb::specs::Writer::new(&control).lodge(ns, issue, &files, generation)?;
+        if bind {
+            binding::install(self.root, &text, issue, &receipt.generation)?;
+        }
+        Ok(receipt)
     }
 
     pub fn merge(
         &self,
         issue: u64,
         generation: &str,
-        sequence: u64,
-        version: &str,
+        sequence: Option<u64>,
+        version: Option<&str>,
     ) -> Result<Receipt, String> {
         let text = document(self.root)?;
-        let ns = plumb::specs::namespace(&text)?;
-        let control = plumb::specs::Writer::open()?;
+        let manifest = Manifest::parse(&text)?;
+        let ns = manifest.namespace();
+        let version = match version {
+            Some(held) => held,
+            None => manifest.version()?,
+        };
+        let control = plumb::specs::Writer::declared(&manifest)?;
+        let writer = plumb::specs::Writer::new(&control);
+        let Some(sequence) = sequence else {
+            return writer.append(ns, issue, generation, version);
+        };
         let binding = plumb::specs::Binding {
             number: issue,
             generation,
             sequence,
             version,
         };
-        plumb::specs::Writer::new(&control).merge(&ns, &binding)
+        writer.merge(ns, &binding)
     }
 
     pub fn pull(
@@ -133,15 +157,18 @@ impl<'a> Seat<'a> {
 
     pub fn fold(&self, from: &str, next: &Next<'_>, publish: bool) -> Result<Snapshot, String> {
         let text = document(self.root)?;
-        let ns = plumb::specs::namespace(&text)?;
-        let origin = plumb::specs::source(&text)?;
+        let manifest = Manifest::parse(&text)?;
+        let origin = manifest.source()?;
+        let control = publish
+            .then(|| plumb::specs::Writer::declared(&manifest))
+            .transpose()?;
         plumb::specs::Request {
-            ns: &ns,
+            ns: manifest.namespace(),
             authority: &origin,
             from,
             next,
         }
-        .ratchet(publish)
+        .run(control.as_ref())
     }
 }
 
@@ -172,11 +199,12 @@ pub fn run(deed: Deed) -> i32 {
             issue,
             dir,
             generation,
+            bind,
         } => {
             let seat = Seat::new(Path::new(&target.root));
             report(
                 &seat
-                    .lodge(&dir, issue, generation.as_deref())
+                    .lodge(&dir, issue, generation.as_deref(), bind)
                     .map(|held| held.key),
             )
         }
@@ -190,7 +218,7 @@ pub fn run(deed: Deed) -> i32 {
             let seat = Seat::new(Path::new(&target.root));
             report(
                 &seat
-                    .merge(issue, &generation, sequence, &version)
+                    .merge(issue, &generation, sequence, version.as_deref())
                     .map(|held| held.key),
             )
         }

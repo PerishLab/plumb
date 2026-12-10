@@ -2,7 +2,7 @@ use super::session::{Bound, Fetch, Query};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
-struct File {
+pub struct Manifest {
     identity: Identity,
     #[serde(default)]
     release: Release,
@@ -119,14 +119,52 @@ impl Target {
     }
 }
 
-impl File {
-    fn parse(text: &str) -> Result<Self, String> {
+impl Manifest {
+    pub fn parse(text: &str) -> Result<Self, String> {
         toml::from_str(text).map_err(|error| format!("cannot parse plumb.toml: {error}"))
+    }
+
+    pub fn namespace(&self) -> &str {
+        &self.identity.ns
+    }
+
+    pub fn version(&self) -> Result<&str, String> {
+        self.release
+            .specs
+            .as_ref()
+            .and_then(|specs| specs.version.as_deref())
+            .ok_or_else(|| "[release.specs] version is unset".into())
+    }
+
+    pub(super) fn bucket(&self, explicit: Option<String>) -> Result<String, String> {
+        if let Some(bucket) = explicit {
+            return Ok(bucket);
+        }
+        let ns = self.namespace();
+        let canonical = format!("https://specs.{ns}.perish.uk");
+        Name::new(ns)?.check(&canonical)?;
+        if self.origin() != Some(&canonical) {
+            return Err(format!(
+                "PLUMB_SPECS_BUCKET is unset and [release.specs] source must be {canonical}"
+            ));
+        }
+        Ok(format!("perish-{ns}-specs"))
+    }
+
+    pub fn source(&self) -> Result<String, String> {
+        Name::new(self.namespace())?.resolve(&self.release.authority, self.origin())
+    }
+
+    fn origin(&self) -> Option<&str> {
+        self.release
+            .specs
+            .as_ref()
+            .and_then(|specs| specs.source.as_deref())
     }
 }
 
 pub fn declare(text: &str) -> Result<Option<Target>, String> {
-    let held = File::parse(text)?;
+    let held = Manifest::parse(text)?;
     let Some(specs) = held.release.specs else {
         return Ok(None);
     };
@@ -153,13 +191,11 @@ pub fn declare(text: &str) -> Result<Option<Target>, String> {
 }
 
 pub fn namespace(text: &str) -> Result<String, String> {
-    Ok(File::parse(text)?.identity.ns)
+    Ok(Manifest::parse(text)?.identity.ns)
 }
 
 pub fn source(text: &str) -> Result<String, String> {
-    let held = File::parse(text)?;
-    let declared = held.release.specs.and_then(|specs| specs.source);
-    Name::new(&held.identity.ns)?.resolve(&held.release.authority, declared.as_deref())
+    Manifest::parse(text)?.source()
 }
 
 pub fn check(source: &str, ns: &str) -> Result<(), String> {

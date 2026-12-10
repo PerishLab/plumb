@@ -8,10 +8,10 @@ use std::process::Command;
 
 const ORIGIN: &str = "https://specs.simplex.perish.uk";
 const RELEASE: &str = "https://releases.simplex.perish.uk";
-const MARK: &str = "pub fn mark() -> i64 {\n    42\n}\n";
-const ENTRY: &str = "import parcel.mark\n\npub fn main() -> i64 {\n    mark.mark() - 42\n}\n";
-const PASS: &str = "import parcel.mark\n\npub fn main() -> i64 {\n    mark.mark() - 42\n}\n";
-const FAIL: &str = "import parcel.mark\n\npub fn main() -> i64 {\n    1\n}\n";
+const MARK: &str = "pub fn mark(seed: i64) -> i64 {\n    seed + 42\n}\n";
+const ENTRY: &str = "import parcel.mark\n\npub fn main() -> i64 {\n    mark.mark(0) - 42\n}\n";
+const PASS: &str = "import parcel.mark\n\npub fn main() -> i64 {\n    mark.mark(0) - 42\n}\n";
+const FAIL: &str = "import parcel.mark\n\npub fn main() -> i64 {\n    mark.mark(1) - 42\n}\n";
 
 struct Seat<'a>(&'a Path);
 
@@ -245,7 +245,7 @@ fn execute() {
 
     seat.write(
         "lemmas/parcel/mark.sx",
-        "pub fn mark() -> i64 {\n        42\n}\n",
+        "pub fn mark(seed: i64) -> i64 {\n        seed + 42\n}\n",
     );
     let drift = exec
         .output(&["simplex".into(), "format".into(), "--check".into()])
