@@ -3,4 +3,4 @@ pub(crate) mod simplex;
 mod stage;
 #[cfg(test)]
 mod tests;
-pub(super) mod tree;
+pub(crate) mod tree;

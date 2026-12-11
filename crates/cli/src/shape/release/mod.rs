@@ -101,6 +101,7 @@ impl Spec {
     }
 
     pub(crate) fn decode(root: &Path, text: &str, subject: &str) -> Result<Self, String> {
+        plumb::specs::Manifest::admit(text)?;
         let held: Manifest =
             toml::from_str(text).map_err(|error| format!("cannot parse {subject}: {error}"))?;
         let product = held.identity.ns;

@@ -12,6 +12,7 @@ const SOURCES: &[&str] = &[
     plumb::seat::resource!("cookbook/follow.foreign-writer.txt"),
     plumb::seat::resource!("cookbook/guard.integration-branch.txt"),
     plumb::seat::resource!("cookbook/guard.source.index.txt"),
+    plumb::seat::resource!("cookbook/release.spec-declared.txt"),
     plumb::seat::resource!("cookbook/structure.config-prefix-identity.txt"),
     plumb::seat::resource!("cookbook/structure.known-directory.txt"),
     plumb::seat::resource!("cookbook/structure.known-file.txt"),

@@ -60,6 +60,39 @@ impl Coordinate {
             self.scope, self.name, self.version, self.channel
         )
     }
+
+    pub fn key(&self) -> (String, String) {
+        (self.scope.clone(), self.name.clone())
+    }
+
+    pub fn compatible(&self, other: &Self) -> Result<bool, String> {
+        let (left, right) = (self.parsed()?, other.parsed()?);
+        Ok(
+            (&self.scope, &self.name, &self.channel) == (&other.scope, &other.name, &other.channel)
+                && (left.major, left.minor) == (right.major, right.minor),
+        )
+    }
+
+    pub fn latest(&self, other: &Self) -> Result<Self, String> {
+        if !self.compatible(other)? {
+            return Err(format!(
+                "incompatible Simplex coordinates {} and {}",
+                self.display(),
+                other.display()
+            ));
+        }
+        Ok(if self.parsed()? < other.parsed()? {
+            other
+        } else {
+            self
+        }
+        .clone())
+    }
+
+    fn parsed(&self) -> Result<semver::Version, String> {
+        semver::Version::parse(&self.version)
+            .map_err(|error| format!("invalid Simplex coordinate {}: {error}", self.display()))
+    }
 }
 
 pub fn text(entry: &toml::Table, key: &str, seat: &str, label: &str) -> Result<String, String> {

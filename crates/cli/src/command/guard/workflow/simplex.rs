@@ -3,6 +3,7 @@ pub use super::stage::Guard;
 use super::tree::Tree;
 use crate::shape::layout::Held as Layout;
 use crate::shape::workflow::seal::Seal;
+use crate::shape::workflow::simplex::graph;
 use crate::shape::workflow::simplex::{Evidence, WORKSPACE};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -115,29 +116,7 @@ pub(crate) fn resolve(
     }
     let home = execution.environment.simplex()?;
     let identity = producer(execution)?;
-    let locks = crate::catalog::set::rules()
-        .map(|rules| rules.simplex.locks.clone())
-        .unwrap_or_else(|_| BTreeSet::from(["simplex.lock".to_string()]));
-    let mut entries = Vec::new();
-    for path in tree.paths() {
-        let relevant = path == "simplex.toml"
-            || path.ends_with("/simplex.toml")
-            || path
-                .rsplit('/')
-                .next()
-                .is_some_and(|name| locks.contains(name));
-        if relevant {
-            let body = tree.text(path)?.unwrap_or_default();
-            entries.push((path.to_string(), body));
-        }
-    }
-    let evidence = Evidence::staged(&entries, &locks)?;
-    if let Some(lock) = evidence.locks.first() {
-        return Err(format!("guard/simplex forbids lockfile {lock}"));
-    }
-    if let Some(error) = evidence.invalid.first() {
-        return Err(format!("guard/simplex: {error}"));
-    }
+    let evidence = tree.simplex()?;
     let coords = evidence
         .external
         .into_iter()
@@ -145,8 +124,7 @@ pub(crate) fn resolve(
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect::<Vec<_>>();
-    Seal::hydrate(&home, &coords)?;
-    let seals = Seal::verify(&home, &coords)?;
+    let seals = Seal::world(&home, &coords)?;
     let (specs, files) = match manifest.as_deref() {
         Some(text) => match hydrate(text, &home, fetch)? {
             Some(loaded) => (Some(loaded.specs), Some(loaded.files)),
@@ -155,7 +133,7 @@ pub(crate) fn resolve(
         None => (None, None),
     };
     let world = World {
-        schema: "plumb.simplex-world/v2",
+        schema: graph::SCHEMA,
         input,
         producer: identity,
         seals,
@@ -166,6 +144,35 @@ pub(crate) fn resolve(
         input: plumb::depot::sha(&bytes),
         specs: files,
     })
+}
+
+impl Tree {
+    pub(crate) fn simplex(&self) -> Result<Evidence, String> {
+        let locks = crate::catalog::set::rules()
+            .map(|rules| rules.simplex.locks.clone())
+            .unwrap_or_else(|_| BTreeSet::from(["simplex.lock".to_string()]));
+        let mut entries = Vec::new();
+        for path in self.paths() {
+            let relevant = path == "simplex.toml"
+                || path.ends_with("/simplex.toml")
+                || path
+                    .rsplit('/')
+                    .next()
+                    .is_some_and(|name| locks.contains(name));
+            if relevant {
+                let body = self.text(path)?.unwrap_or_default();
+                entries.push((path.to_string(), body));
+            }
+        }
+        let evidence = Evidence::staged(&entries, &locks)?;
+        if let Some(lock) = evidence.locks.first() {
+            return Err(format!("guard/simplex forbids lockfile {lock}"));
+        }
+        if let Some(error) = evidence.invalid.first() {
+            return Err(format!("guard/simplex: {error}"));
+        }
+        Ok(evidence)
+    }
 }
 
 fn layout(manifest: &str) -> Result<(), String> {
@@ -181,12 +188,12 @@ fn layout(manifest: &str) -> Result<(), String> {
     }
 }
 
-struct Loaded {
+pub(crate) struct Loaded {
     specs: Specs,
-    files: BTreeMap<String, Vec<u8>>,
+    pub(crate) files: BTreeMap<String, Vec<u8>>,
 }
 
-fn hydrate(
+pub(crate) fn hydrate(
     manifest: &str,
     home: &Path,
     fetch: plumb::specs::Fetch<'_>,
@@ -194,10 +201,9 @@ fn hydrate(
     let Some(target) = plumb::specs::declare(manifest)? else {
         return Ok(None);
     };
-    let query = target.query(fetch)?;
     let cache = home.join("cache").join("specs");
-    let loaded =
-        plumb::specs::Session::new(&target.origin, &cache, fetch).load(&target.ns, &query, true)?;
+    let (query, loaded) =
+        plumb::specs::Session::new(&target.origin, &cache, fetch).declared(&target, None, false)?;
     let specs = Specs {
         origin: target.origin,
         version: loaded.version,

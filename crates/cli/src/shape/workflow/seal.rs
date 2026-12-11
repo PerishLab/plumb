@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 mod store;
+mod world;
 
 pub const SCHEMA: &str = "simplex.seal/v1";
 
@@ -56,6 +57,15 @@ impl Seal {
 
     pub fn hydrate(home: &Path, targets: &[Coordinate]) -> Result<(), String> {
         store::hydrate(
+            home,
+            targets,
+            "https://simplex.perish.uk",
+            plumb::bucket::fetch,
+        )
+    }
+
+    pub fn world(home: &Path, targets: &[Coordinate]) -> Result<Vec<Self>, String> {
+        store::world(
             home,
             targets,
             "https://simplex.perish.uk",

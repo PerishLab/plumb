@@ -71,7 +71,9 @@ fn seated(manifest: &Path) -> bool {
     std::fs::read_to_string(manifest)
         .ok()
         .map(|text| match text.parse::<toml::Table>() {
-            Ok(table) => table.contains_key("release"),
+            Ok(table) => {
+                table.contains_key("release") || plumb::specs::Manifest::admit(&text).is_err()
+            }
             Err(_) => true,
         })
         .unwrap_or(false)

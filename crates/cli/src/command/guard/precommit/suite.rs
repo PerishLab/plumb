@@ -21,6 +21,9 @@ impl Catalog<'_> {
         let tree = self.tree;
         let manifest = tree.text("plumb.toml")?;
         plumb::declaration::parse(manifest.as_deref().unwrap_or_default())?;
+        if let Some(text) = &manifest {
+            plumb::specs::Manifest::admit(text)?;
+        }
         let mut held = manifest
             .as_deref()
             .map(crate::shape::workflow::parse)

@@ -6,6 +6,7 @@ pub(super) mod provider;
 mod pull;
 pub(crate) mod recovery;
 mod refresh;
+pub(crate) mod simplex;
 use recovery::retire;
 #[cfg(all(test, unix))]
 #[path = "../packages/tests.rs"]

@@ -1,4 +1,5 @@
 mod binding;
+mod cache;
 mod host;
 mod overlay;
 
@@ -248,7 +249,6 @@ fn protocol() {
         .expect("hydrate");
     let next = home.read(&["specs", "pull", seat, "--version", "v1.0.1", "--json"]);
     assert!(next.contains("unit/sub/extra.sx"));
-
     let fresh = tempfile::tempdir().expect("fresh");
     server.mutate(&format!("v1/objects/{published}"));
     let broken = Session::new(ORIGIN, fresh.path(), &fetch);

@@ -1,0 +1,24 @@
+# Plumb
+
+Plumb checks the repository declaration, verifies the staged tree with Guard,
+and stamps immutable release markers.
+
+## Simplex workspaces
+
+Declare external specification snapshots in `[release.specs]` in `plumb.toml`.
+`plumb specs pull` verifies and caches the declared baseline, overlays, and
+optional Issue generation. Guard reuses a complete verified cache offline and
+stages the specs for Simplex. Use `plumb specs pull --refresh` to observe newer
+overlays or a newer floating baseline.
+
+Check the consumers of a proposed Lemma version by supplying their repositories.
+
+```sh
+plumb follow ./consumer --verify perish/example/0.1.3/stable \
+  --consumer ./another-consumer --json
+```
+
+The command reads each supplied repository's staged Simplex manifests and checks
+affected Lemmas in dependency order, up to three hops. Compatible requirements
+resolve to the highest requested patch. The report identifies each consumer by
+its exact coordinate and stops at the first failed verification.

@@ -95,7 +95,7 @@ tags = ["dependency"]
 [[rule]]
 id = "deps.simplex-channel-admitted"
 summary = "Simplex workspace external dependencies follow controlled stable 4-tuples with zero lockfiles"
-law = "A governed simplex.workspace/v1 repository declares no lockfiles (such as simplex.lock) and admits only workspace references or exact 4-tuple external dependencies (scope, name, x.y.z, channel) within organization-controlled scopes on channel stable, rejecting fuzzy version ranges or unknown coordinate keys."
+law = "A governed simplex.workspace/v1 repository declares no lockfiles (such as simplex.lock) and admits only workspace references or exact 4-tuple external dependencies (scope, name, x.y.z, channel) within organization-controlled scopes on channel stable, rejecting fuzzy version ranges or unknown coordinate keys. Guard selects one coordinate per Lemma at the highest compatible patch and refuses dependency cycles, incompatible coordinates, and external paths longer than three edges."
 evidence = "Root simplex.toml (simplex.workspace/v1), member simplex.toml manifests under lemmas/ and apps/, and absence of simplex.lock files across governed workspace seats."
 standing = "mechanized"
 owner = "plumb"
@@ -401,7 +401,7 @@ tags = ["release", "state"]
 [[rule]]
 id = "release.spec-declared"
 summary = "Products declare release inputs once"
-law = "One strict product spec owns authority, version probe, binaries, platform archives, Windows manager installation scope, and extra assets, and the current Plumb reads it whole or refuses it by name. Without binaries, only a Cargo library release may list native suite targets; that list creates no executable identity, archive or manager. Explicit targets are nonempty, distinct and supported. The product is named once, by [identity] ns, and that name is the repository's, because Wharf names the product after the repository."
+law = "One strict product spec owns authority, version probe, binaries, platform archives, Windows manager installation scope, and extra assets, and the current Plumb reads it whole or refuses it by name. External specs are declared in [release.specs]; [simplex.specs] is refused even when no [release] table is present. Without binaries, only a Cargo library release may list native suite targets; that list creates no executable identity, archive or manager. Explicit targets are nonempty, distinct and supported. The product is named once, by [identity] ns, and that name is the repository's, because Wharf names the product after the repository."
 evidence = "The identity and release tables in plumb.toml read by the same strict spec reader every release verb uses, and the identity's ns against the name in the origin remote."
 standing = "mechanized"
 owner = "release"

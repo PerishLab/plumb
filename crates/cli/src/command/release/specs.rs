@@ -46,8 +46,8 @@ pub enum Deed {
     Pull {
         #[command(flatten)]
         target: Root,
-        #[arg(long)]
-        version: String,
+        #[arg(long, help = "Baseline version (defaults to [release.specs])")]
+        version: Option<String>,
         #[arg(long)]
         issue: Option<u64>,
         #[arg(long, requires = "issue")]
@@ -141,11 +141,16 @@ impl<'a> Seat<'a> {
 
     pub fn pull(
         &self,
-        version: &str,
+        version: Option<&str>,
         issue: Option<Bound>,
         refresh: bool,
     ) -> Result<World, String> {
         let text = document(self.root)?;
+        let Some(version) = version else {
+            let target = plumb::specs::declare(&text)?
+                .ok_or("plumb specs pull requires [release.specs] or --version")?;
+            return target.pull(issue, refresh);
+        };
         let ns = plumb::specs::namespace(&text)?;
         let origin = plumb::specs::source(&text)?;
         let query = plumb::specs::Query {
@@ -174,7 +179,7 @@ impl<'a> Seat<'a> {
 
 struct Shown<'a> {
     root: &'a str,
-    version: &'a str,
+    version: Option<&'a str>,
     number: Option<u64>,
     generation: Option<String>,
     refresh: bool,
@@ -231,7 +236,7 @@ pub fn run(deed: Deed) -> i32 {
             json,
         } => Shown {
             root: &target.root,
-            version: &version,
+            version: version.as_deref(),
             number: issue,
             generation,
             refresh,

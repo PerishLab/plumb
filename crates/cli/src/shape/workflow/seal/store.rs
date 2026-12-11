@@ -16,11 +16,28 @@ pub(super) fn hydrate(
     origin: &str,
     fetch: impl Fn(&str) -> Result<Option<Vec<u8>>, String>,
 ) -> Result<(), String> {
-    let object = |path: &str| {
-        let url = format!("{origin}/{path}");
-        fetch(&url)?.ok_or_else(|| format!("missing public simplex artifact {url}"))
-    };
+    let object = |path: &str| download(origin, path, &fetch);
     read(home, targets, Some(&object)).map(drop)
+}
+
+pub(super) fn world(
+    home: &Path,
+    targets: &[Coordinate],
+    origin: &str,
+    fetch: impl Fn(&str) -> Result<Option<Vec<u8>>, String>,
+) -> Result<Vec<Seal>, String> {
+    let object = |path: &str| download(origin, path, &fetch);
+    let store = Store::new(home, Some(&object));
+    super::world::select(targets, |target| store.inspect(target))
+}
+
+fn download(
+    origin: &str,
+    path: &str,
+    fetch: &impl Fn(&str) -> Result<Option<Vec<u8>>, String>,
+) -> Result<Vec<u8>, String> {
+    let url = format!("{origin}/{path}");
+    fetch(&url)?.ok_or_else(|| format!("missing public simplex artifact {url}"))
 }
 
 pub(super) fn read(
@@ -28,17 +45,29 @@ pub(super) fn read(
     targets: &[Coordinate],
     fetch: Option<&Fetch<'_>>,
 ) -> Result<Vec<Seal>, String> {
-    let mut store = Store {
-        home,
-        fetch,
-        seen: BTreeMap::new(),
-        stack: BTreeSet::new(),
-    };
+    let mut store = Store::new(home, fetch);
     for target in targets {
         target.validate("store", "coordinate")?;
         store.load(target, None)?;
     }
     Ok(store.seen.into_values().collect())
+}
+
+pub(super) struct Parcel {
+    pub(super) seal: Seal,
+    pending: Option<(std::path::PathBuf, Vec<u8>, Vec<u8>)>,
+}
+
+impl Parcel {
+    pub(super) fn install(self) -> Result<Seal, String> {
+        if let Some((dir, manifest, archive)) = self.pending {
+            fs::create_dir_all(&dir)
+                .map_err(|error| format!("cannot create {}: {error}", dir.display()))?;
+            install(&dir, "source.tar", &archive)?;
+            install(&dir, "seal.toml", &manifest)?;
+        }
+        Ok(self.seal)
+    }
 }
 
 struct Store<'a> {
@@ -48,7 +77,16 @@ struct Store<'a> {
     stack: BTreeSet<Coordinate>,
 }
 
-impl Store<'_> {
+impl<'a> Store<'a> {
+    fn new(home: &'a Path, fetch: Option<&'a Fetch<'a>>) -> Self {
+        Self {
+            home,
+            fetch,
+            seen: BTreeMap::new(),
+            stack: BTreeSet::new(),
+        }
+    }
+
     fn load(&mut self, target: &Coordinate, pin: Option<&Locked>) -> Result<(), String> {
         if let Some(seal) = self.seen.get(target) {
             return agrees(seal, pin);
@@ -59,6 +97,18 @@ impl Store<'_> {
                 target.display()
             ));
         }
+        let parcel = self.inspect(target)?;
+        agrees(&parcel.seal, pin)?;
+        for nested in &parcel.seal.dependencies {
+            self.load(&nested.coordinate, Some(nested))?;
+        }
+        self.stack.remove(target);
+        self.seen.insert(target.clone(), parcel.install()?);
+        Ok(())
+    }
+
+    fn inspect(&self, target: &Coordinate) -> Result<Parcel, String> {
+        target.validate("store", "coordinate")?;
         let dir = self.home.join("store").join(target.display());
         let manifest = artifact(&dir.join("seal.toml"))?;
         let archive = artifact(&dir.join("source.tar"))?;
@@ -68,19 +118,10 @@ impl Store<'_> {
             (manifest, archive) => self.parcel(target, manifest, archive)?,
         };
         let seal = checked(target, &dir, &manifest, &archive)?;
-        agrees(&seal, pin)?;
-        for nested in &seal.dependencies {
-            self.load(&nested.coordinate, Some(nested))?;
-        }
-        if fetched {
-            fs::create_dir_all(&dir)
-                .map_err(|error| format!("cannot create {}: {error}", dir.display()))?;
-            install(&dir, "source.tar", &archive)?;
-            install(&dir, "seal.toml", &manifest)?;
-        }
-        self.stack.remove(target);
-        self.seen.insert(target.clone(), seal);
-        Ok(())
+        Ok(Parcel {
+            seal,
+            pending: fetched.then_some((dir, manifest, archive)),
+        })
     }
 
     fn parcel(
@@ -109,7 +150,7 @@ impl Store<'_> {
     }
 }
 
-fn agrees(seal: &Seal, pin: Option<&Locked>) -> Result<(), String> {
+pub(super) fn agrees(seal: &Seal, pin: Option<&Locked>) -> Result<(), String> {
     if let Some(pin) = pin
         && (&seal.source, &seal.api, &seal.abi) != (&pin.source, &pin.api, &pin.abi)
     {

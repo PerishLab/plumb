@@ -127,3 +127,44 @@ fn pinned() {
         assert!(!parcel(home, name).join("seal.toml").exists());
     }
 }
+
+#[test]
+fn world() {
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    cached(home, "left", &lock("inner", API));
+    cached(
+        home,
+        "right",
+        &lock("inner", API).replace("0.1.0", "0.1.11"),
+    );
+    let mut winner = coordinate("inner");
+    winner.version = "0.1.11".into();
+    let dir = home.join("store").join(winner.display());
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("seal.toml"),
+        seal("inner", "").replace("0.1.0", "0.1.11"),
+    )
+    .unwrap();
+    fs::write(dir.join("source.tar"), SOURCE).unwrap();
+    let roots = [coordinate("left"), coordinate("right")];
+    let offline = |url: &str| panic!("warm world unexpectedly requested {url}");
+    let seals = super::world(home, &roots, ORIGIN, offline).unwrap();
+    assert_eq!(seals.len(), 3);
+    assert_eq!(seals[0].coordinate, winner);
+    assert!(!parcel(home, "inner").exists());
+
+    for (before, after) in [
+        ("0.1.0", "1.1.0"),
+        ("0.1.0", "0.2.0"),
+        ("'stable'", "'next'"),
+    ] {
+        cached(home, "left", &lock("inner", API).replace(before, after));
+        let error = super::world(home, &roots, ORIGIN, offline).unwrap_err();
+        assert!(
+            error.contains("incompatible Simplex coordinates"),
+            "{error}"
+        );
+    }
+}

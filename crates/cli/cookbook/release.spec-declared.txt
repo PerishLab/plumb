@@ -1,0 +1,21 @@
+# release.spec-declared
+
+## Trigger
+
+Doctor or Guard finds a retired `[simplex.specs]` declaration in `plumb.toml`.
+
+## Solution
+
+Move the external specs source and standing version into `[release.specs]`.
+Move the Issue and immutable generation together if the legacy declaration
+binds an Issue. If both tables are present, reconcile their values with the
+intended baseline and keep one `[release.specs]` table.
+
+## Evidence
+
+Run `plumb specs pull` to verify and cache the chosen specs world. Stage
+`plumb.toml` and rerun Doctor and Guard.
+
+## EXIT
+
+Doctor and Guard accept the single release specs declaration.

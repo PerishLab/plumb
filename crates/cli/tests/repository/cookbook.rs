@@ -19,6 +19,7 @@ fn ledger() {
         "dispatch.web-client-contract",
         "guard.integration-branch",
         "guard.source.index",
+        "release.spec-declared",
         "structure.config-prefix-identity",
         "structure.seat-member",
         "structure.known-directory",
@@ -58,7 +59,7 @@ fn json() {
     let output = run(&["cookbook", "--json"]);
     assert!(output.status.success());
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
-    assert_eq!(value["entries"].as_array().expect("entries").len(), 17);
+    assert_eq!(value["entries"].as_array().expect("entries").len(), 18);
 }
 
 #[test]

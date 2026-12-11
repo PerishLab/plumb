@@ -80,6 +80,8 @@ Lock 绑定源、工具、展开与审查，拒绝过期、多余或未知证据
 
 交付复用包含执行准备，不只业务构建。已证明的工作负载不得仅因绑定使用原生 runner 就获得无关构建前置。昂贵工作前检查可用前置；恢复保留已完成证据，只重试受影响的工作。
 
+`plumb follow --verify SCOPE/NAME/VERSION/CHANNEL` 从显式提供的纯 Simplex 仓库暂存树读取 Lemma 依赖图。节点按依赖顺序验证，反向路径最长三跳。兼容声明共享 `x.y` 与频道，按数字取最大的 `z`。每个消费者在隔离工作树中运行 `simplex build --verify` 与已声明的外部规格，并用自己的精确坐标报告结果。
+
 ### 发布与 owed
 
 `release` 只在发布线头上盖不可变标记。`ship` 把标记交给 Wharf，由 Wharf 出版所有介质。二者不是彼此的阶段。一条发布是一枚标记、一份封印，覆盖它所携带的全部可执行文件，因此 CLI 与其 server 一并发布。`[release.binary.<name>]` 可收窄目标并退出已安装管理器；安置（`deb`、带 chart 的 `oci`、`cfworker`）点名所携带之物。每个可执行文件绑定产品身份前缀；来自 `crates/api` 的 server 名为 `<product>-api`。
@@ -128,6 +130,8 @@ skill 在上一世代之上为该次发布写成。
 Wharf 是 Depot 与发行记录的唯一写入者。本仓库不携带工作流副本或发行密钥。
 
 `plumb specs` 解析单元规格权威 `https://specs.<ns>.<domain>`。优先读 `[release.specs] source`；否则从 `[release] authority` 的 `releases.<ns>.<domain>` 换成 `specs`，再缺省 `https://specs.<ns>.perish.uk`。凭证席位 `PLUMB_SPECS_*` 用 `If-None-Match: *` 只创建写入 `.sx` 档案与 sha256 seal；同一键上的不同字节 fail-closed，相同摘要与 generation 重放成功。无写凭证的 `pull` 以 HTTPS GET 取得 standing `vX.Y.Z` 基线、已合入的 pre-release overlay 序列，以及可选的 Issue `#N` generation，逐项校验 sha256，落入 `$SIMPLEX_HOME/cache/specs`（未设置时为 `$HOME/.simplex/cache/specs`）。再次拉取已缓存的不可变摘要不再发起 GET；缓存索引在 `--refresh` 见到新 overlay 时可以替换，对象字节保持只创建。overlay 按基线版本分键（`v1/<ns>/overlays/<version>/<sequence>.json`）。`fold` 把该基线上已合入的 overlay 折成下一枚 `Z` 基线；`Y` 演进必须带审计记录，路径退役只在该次回卷合法。新基线从空序列开始，不重放上一基线的 overlay。
+
+Guard 和无显式版本的 `plumb specs pull` 共同读取 `[release.specs]`。已缓存的完整世界经 seal、归档及成员摘要复验后离线水合；通过浮动指针解析的版本随该世界保留，`plumb specs pull --refresh` 重新观察指针和 overlay。Doctor 与 Guard 拒绝退役的 `[simplex.specs]`，迁移步骤见 `plumb cookbook release.spec-declared`。Guard 的 `plumb.simplex-world/v2` 绑定有效依赖闭包中每个 Lemma 的单一坐标，兼容声明取最大补丁版本，并拒绝不兼容的坐标与超过三跳的外部依赖链。
 
 ### 配置、观测与状态
 
