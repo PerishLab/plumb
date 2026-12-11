@@ -1,3 +1,4 @@
+pub(crate) mod graph;
 mod scan;
 
 pub use scan::lemmas;
@@ -23,11 +24,18 @@ pub struct Lemma {
     pub coordinate: Coordinate,
 }
 
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Reference {
+    pub seat: String,
+    pub name: String,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Evidence {
     pub active: bool,
     pub external: Vec<External>,
     pub lemmas: Vec<Lemma>,
+    pub references: Vec<Reference>,
     pub locks: Vec<String>,
     pub invalid: Vec<String>,
     pub unread: Vec<String>,
@@ -123,6 +131,8 @@ impl Evidence {
         self.external.dedup();
         self.lemmas.sort();
         self.lemmas.dedup();
+        self.references.sort();
+        self.references.dedup();
         self.locks.sort();
         self.locks.dedup();
         self.invalid.sort();
@@ -218,9 +228,7 @@ impl Evidence {
                 continue;
             };
             if entry.contains_key("workspace") {
-                if let Err(error) = workspace(entry, seat, alias) {
-                    self.invalid.push(error);
-                }
+                self.reference(entry, seat, alias);
                 continue;
             }
             match Coordinate::parse(entry, seat, alias) {
@@ -231,6 +239,20 @@ impl Evidence {
                 }),
                 Err(error) => self.invalid.push(error),
             }
+        }
+    }
+
+    fn reference(&mut self, entry: &toml::Table, seat: &str, alias: &str) {
+        if let Err(error) = workspace(entry, seat, alias) {
+            self.invalid.push(error);
+            return;
+        }
+        if let Some(name) = entry.get("workspace").and_then(toml::Value::as_str) {
+            let name = if name == "*" { alias } else { name };
+            self.references.push(Reference {
+                seat: seat.to_string(),
+                name: name.to_string(),
+            });
         }
     }
 }

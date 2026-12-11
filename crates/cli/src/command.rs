@@ -27,6 +27,8 @@ pub(crate) fn execute(command: Command) -> i32 {
         Command::Follow {
             target,
             json,
+            verify,
+            consumer,
             retire,
             recover,
             roots,
@@ -36,6 +38,9 @@ pub(crate) fn execute(command: Command) -> i32 {
                 root: PathBuf::from(target.root),
                 json,
             };
+            if let Some(upstream) = verify {
+                return packages::follow::simplex::run(input, &upstream, consumer);
+            }
             let trust = roots
                 .as_deref()
                 .zip(token.as_deref())

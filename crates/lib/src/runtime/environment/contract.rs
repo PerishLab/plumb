@@ -89,12 +89,12 @@ impl Environment {
             .get(HOME)
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)
-            .or_else(|| crate::config::home().map(|path| path.join("simplex")))
             .or_else(|| {
-                self.get("HOME")
+                self.get(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
                     .filter(|value| !value.is_empty())
                     .map(|path| PathBuf::from(path).join(".simplex"))
             })
+            .or_else(|| crate::config::home().map(|path| path.join("simplex")))
             .ok_or("cannot resolve SIMPLEX_HOME")?;
         let home = std::path::absolute(home)
             .map_err(|error| format!("cannot resolve SIMPLEX_HOME: {error}"))?;

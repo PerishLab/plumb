@@ -144,6 +144,18 @@ fn specs() {
     assert_ne!(bound.input, local.input);
     let files = bound.specs.as_ref().unwrap();
     assert_eq!(files.get("unit/mark.sx").unwrap(), PASS.as_bytes());
+    let offline = |url: &str| panic!("warm Guard unexpectedly requested {url}");
+    let warm = resolve(&tree, "tree-hash".into(), &mut exec, &offline).unwrap();
+    assert_eq!(warm.input, bound.input);
+    assert_eq!(warm.specs, bound.specs);
+    let object = home
+        .path()
+        .join("cache/specs/blob/v1/objects")
+        .join(&packed.digest);
+    std::fs::write(&object, b"tampered archive").unwrap();
+    let error = resolve(&tree, "tree-hash".into(), &mut exec, &offline).unwrap_err();
+    assert!(error.contains("spec digest mismatch"), "{error}");
+    std::fs::write(object, &packed.bytes).unwrap();
 
     let commands = vec![
         vec!["simplex".into(), "format".into(), "--check".into()],
@@ -178,10 +190,14 @@ fn specs() {
         &next,
         &overlay,
     );
-    let overlaid = resolve(&tree, "tree-hash".into(), &mut exec, &|url| {
-        Ok(store.get(url).cloned())
-    })
-    .unwrap();
+    let warm = resolve(&tree, "tree-hash".into(), &mut exec, &offline).unwrap();
+    assert_eq!(warm.input, bound.input);
+    let target = plumb::specs::declare(&declared).unwrap().unwrap();
+    let cache = home.path().join("cache/specs");
+    plumb::specs::Session::new(ORIGIN, &cache, &|url| Ok(store.get(url).cloned()))
+        .declared(&target, None, true)
+        .unwrap();
+    let overlaid = resolve(&tree, "tree-hash".into(), &mut exec, &offline).unwrap();
     assert_ne!(overlaid.input, bound.input);
     assert_ne!(proof(&exec, &overlaid.input), initial);
     assert!(
@@ -213,6 +229,12 @@ fn specs() {
     .unwrap();
     assert_ne!(issued.input, overlaid.input);
     assert_ne!(proof(&exec, &issued.input), proof(&exec, &overlaid.input));
+    assert_eq!(
+        resolve(&tree, "tree-hash".into(), &mut exec, &offline)
+            .unwrap()
+            .input,
+        issued.input
+    );
 }
 
 #[test]

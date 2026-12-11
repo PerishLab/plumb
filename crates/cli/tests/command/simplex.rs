@@ -1,4 +1,6 @@
 #[cfg(unix)]
+mod follow;
+#[cfg(unix)]
 mod guard;
 
 use serde_json::Value;
@@ -84,6 +86,42 @@ fn manifest(extra: &str) -> String {
     format!(
         "schema = \"simplex.lemma/v1\"\n\n[lemma]\nscope = \"perish\"\nname = \"parcel\"\nversion = \"0.1.0\"\nchannel = \"stable\"\n{extra}"
     )
+}
+
+#[test]
+fn retired() {
+    let fixture = tempfile::tempdir().unwrap();
+    let seat = Seat(fixture.path());
+    let root = seat.0.to_str().unwrap();
+    seat.git(&["init", "-q", "-b", "feature/specs"]);
+    seat.write("simplex.toml", "schema = 'simplex.workspace/v1'\n");
+    for release in ["", "[release.specs]\nversion = 'v0.1.0'\n"] {
+        seat.write(
+            "plumb.toml",
+            &format!("[identity]\nns = 'parcel'\n[simplex.specs]\nversion = 'v0.1.0'\n{release}"),
+        );
+        seat.git(&["add", "."]);
+        let (status, _, _) = seat.invoke(&["doctor", root, "--json"]);
+        assert_eq!(status, 1);
+        let findings = seat.findings();
+        assert!(
+            findings.iter().any(|(code, detail)| {
+                code == "release.spec-declared"
+                    && detail.contains("[simplex.specs]")
+                    && detail.contains("plumb cookbook release.spec-declared")
+            }),
+            "{findings:?}"
+        );
+        let (status, _, error) = seat.invoke(&["guard", root, "--json"]);
+        assert_eq!(status, 1, "{error}");
+        assert!(
+            error.contains("plumb cookbook release.spec-declared"),
+            "{error}"
+        );
+    }
+    let (status, help, _) = seat.invoke(&["cookbook", "release.spec-declared"]);
+    assert_eq!(status, 0);
+    assert!(help.contains("[release.specs]"));
 }
 
 #[test]

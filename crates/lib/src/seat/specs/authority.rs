@@ -121,7 +121,25 @@ impl Target {
 
 impl Manifest {
     pub fn parse(text: &str) -> Result<Self, String> {
+        Self::admit(text)?;
         toml::from_str(text).map_err(|error| format!("cannot parse plumb.toml: {error}"))
+    }
+
+    pub fn admit(text: &str) -> Result<(), String> {
+        let doc = text
+            .parse::<toml::Table>()
+            .map_err(|error| format!("cannot parse plumb.toml: {error}"))?;
+        if doc
+            .get("simplex")
+            .and_then(toml::Value::as_table)
+            .is_some_and(|table| table.contains_key("specs"))
+        {
+            return Err(
+                "[simplex.specs] has been retired; use [release.specs]. Run plumb cookbook release.spec-declared"
+                    .into(),
+            );
+        }
+        Ok(())
     }
 
     pub fn namespace(&self) -> &str {

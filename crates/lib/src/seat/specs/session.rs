@@ -1,8 +1,9 @@
+mod index;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::archive;
-use super::authority::check;
 use super::cache;
 use super::fold::{self, Generation};
 use super::seal::{self, Seal};
@@ -48,16 +49,14 @@ pub struct Session<'a> {
     authority: &'a str,
     root: &'a Path,
     fetch: Fetch<'a>,
-    local: bool,
+    mode: Mode,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
-struct Index {
-    schema: String,
-    origin: String,
-    digest: String,
-    keys: Vec<String>,
-    tip: u64,
+#[derive(Clone, Copy)]
+enum Mode {
+    Fill,
+    Local,
+    Refresh,
 }
 
 impl<'a> Session<'a> {
@@ -66,7 +65,7 @@ impl<'a> Session<'a> {
             authority,
             root,
             fetch,
-            local: false,
+            mode: Mode::Fill,
         }
     }
 
@@ -80,63 +79,6 @@ impl<'a> Session<'a> {
             issue: None,
         };
         self.open(ns, &query, refresh)
-    }
-
-    fn open(&self, ns: &str, query: &Query, refresh: bool) -> Result<Material, String> {
-        check(self.authority, ns)?;
-        fold::version(&query.version)?;
-        if let Some(issue) = &query.issue {
-            seal::hex(&issue.generation, "spec generation")?;
-            if issue.number == 0 {
-                return Err("spec issue number is empty".into());
-            }
-        }
-        let origin = self.origin();
-        let slot = world::slot(&origin, ns, query);
-        let index = cache::index(self.root, &slot)?;
-        if !refresh && let Some(bytes) = cache::read(&index)? {
-            return self.cached(ns, query, &bytes);
-        }
-        let (material, mut keys, tip) = self.gather(ns, query, None)?;
-        keys.sort();
-        keys.dedup();
-        let record = Index {
-            schema: "specs.cache/v1".into(),
-            origin: self.authority.to_string(),
-            digest: material.world.digest.clone(),
-            keys,
-            tip,
-        };
-        let bytes = serde_json::to_vec(&record)
-            .map_err(|error| format!("cannot encode spec cache: {error}"))?;
-        cache::replace(&index, &bytes)?;
-        Ok(material)
-    }
-
-    fn origin(&self) -> String {
-        super::digest(self.authority.as_bytes())
-    }
-
-    fn cached(&self, ns: &str, query: &Query, bytes: &[u8]) -> Result<Material, String> {
-        let held: Index = serde_json::from_slice(bytes)
-            .map_err(|error| format!("cannot parse spec cache index: {error}"))?;
-        if held.schema != "specs.cache/v1" {
-            return Err("spec cache index schema is not specs.cache/v1".into());
-        }
-        if held.origin != self.authority {
-            return Err("spec cache origin mismatch".into());
-        }
-        let session = Session {
-            authority: self.authority,
-            root: self.root,
-            fetch: self.fetch,
-            local: true,
-        };
-        let (material, _, _) = session.gather(ns, query, Some(held.tip))?;
-        if material.world.digest != held.digest {
-            return Err("spec cache digest mismatch".into());
-        }
-        Ok(material)
     }
 
     fn gather(
@@ -292,7 +234,11 @@ impl<'a> Session<'a> {
         }
         let files = archive::unpack(&bytes)?;
         seal.bind(&files)?;
-        cache::write(&path, &bytes)?;
+        if matches!(self.mode, Mode::Refresh) {
+            cache::replace(&path, &bytes)?;
+        } else {
+            cache::write(&path, &bytes)?;
+        }
         keys.push(key);
         Ok(files)
     }
@@ -304,10 +250,13 @@ impl<'a> Session<'a> {
         expect: Option<&str>,
     ) -> Result<Option<Vec<u8>>, String> {
         if let Some(bytes) = cache::read(path)? {
-            world::matched(&bytes, expect, key)?;
-            return Ok(Some(bytes));
+            match world::matched(&bytes, expect, key) {
+                Ok(()) => return Ok(Some(bytes)),
+                Err(error) if !matches!(self.mode, Mode::Refresh) => return Err(error),
+                Err(_) => {}
+            }
         }
-        if self.local {
+        if matches!(self.mode, Mode::Local) {
             return Err(format!("spec cache missed {key}"));
         }
         let url = format!("{}/{key}", self.authority.trim_end_matches('/'));

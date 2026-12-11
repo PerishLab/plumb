@@ -1,7 +1,9 @@
 use super::{Seat, manifest};
 #[cfg(unix)]
 use crate::configuration::support;
+use plumb::specs::{Claim, Seal, Session, pack};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 
@@ -45,6 +47,44 @@ fn publish(store: &Path) {
         .output()
         .unwrap();
     assert!(out.status.success());
+}
+
+#[cfg(unix)]
+fn specs(seat: &Seat<'_>, store: &Path) -> std::path::PathBuf {
+    const ORIGIN: &str = "https://specs.simplex.invalid.test";
+    let manifest = format!("{SPEC}[release.specs]\nsource = '{ORIGIN}'\nversion = 'v0.1.0'\n");
+    seat.write("plumb.toml", &manifest);
+    seat.git(&["add", "plumb.toml"]);
+    let target = plumb::specs::declare(&manifest).unwrap().unwrap();
+    let bundle = pack(&BTreeMap::from([(
+        "unit/probe.sx".into(),
+        ENTRY.as_bytes().to_vec(),
+    )]))
+    .unwrap();
+    let claim = Claim {
+        ns: "simplex",
+        generation: &bundle.digest,
+        bundle: &bundle,
+    };
+    let seal = Seal::baseline(&claim, "v0.1.0", None, None)
+        .unwrap()
+        .encode()
+        .unwrap();
+    let object = format!("{ORIGIN}/v1/objects/{}", bundle.digest);
+    let fetch = |url: &str| {
+        Ok(match url {
+            "https://specs.simplex.invalid.test/v1/simplex/baselines/v0.1.0.json" => {
+                Some(seal.clone())
+            }
+            _ if url == object => Some(bundle.bytes.clone()),
+            _ => None,
+        })
+    };
+    let cache = store.join("cache/specs");
+    Session::new(ORIGIN, &cache, &fetch)
+        .declared(&target, None, false)
+        .unwrap();
+    cache.join("blob/v1/objects").join(&bundle.digest)
 }
 
 #[cfg(unix)]
@@ -125,7 +165,12 @@ fn guard() {
         !bad.status.success() && String::from_utf8_lossy(&bad.stderr).contains("digest mismatch")
     );
     std::fs::write(&tar, saved).unwrap();
+    let object = specs(&seat, &store);
     let good = seat.run(home.path(), &["guard", "--json"], Some(&store));
     let error = String::from_utf8_lossy(&good.stderr);
     assert!(good.status.success(), "{error}");
+    std::fs::write(object, b"tampered specs").unwrap();
+    let bad = seat.run(home.path(), &["guard", "--json"], Some(&store));
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("spec digest mismatch"));
 }

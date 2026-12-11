@@ -125,6 +125,17 @@ pub(crate) enum Command {
         target: Root,
         #[arg(long)]
         json: bool,
+        #[arg(long, value_name = "SCOPE/NAME/VERSION/CHANNEL",
+            help = "Verify downstream Simplex Lemmas against a proposed coordinate",
+            conflicts_with_all = ["retire", "recover", "roots", "token"])]
+        verify: Option<String>,
+        #[arg(
+            long,
+            requires = "verify",
+            value_name = "DIR",
+            help = "Include another Simplex repository in the dependency graph"
+        )]
+        consumer: Vec<PathBuf>,
         #[arg(long)]
         retire: bool,
         #[arg(long, conflicts_with = "retire", value_name = "AUTO_ISSUE")]
