@@ -69,6 +69,12 @@ impl Execution {
         super::process::capture(command, super::process::LIMIT)
     }
 
+    pub fn seal(&self, seat: &str) -> Result<Output, String> {
+        let mut command = self.command("simplex")?;
+        command.args(["seal", seat]);
+        super::process::bounded(command, super::process::LIMIT, 1024 * 1024)
+    }
+
     pub fn command(&self, program: &str) -> Result<Command, String> {
         self.verify()?;
         let tool = self

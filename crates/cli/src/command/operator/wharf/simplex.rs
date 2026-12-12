@@ -139,7 +139,7 @@ fn direct(execution: &plumb::config::Execution, paths: &[String]) -> Result<Vec<
     let mut held = Vec::with_capacity(paths.len());
     for seat in paths {
         let output = execution
-            .output(&["simplex".into(), "seal".into(), seat.clone()])
+            .seal(seat)
             .map_err(|error| format!("cannot run simplex seal {seat}: {error}"))?;
         if !output.status.success() {
             return Err(format!(
@@ -237,4 +237,43 @@ fn mirror(source: &Path, target: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[cfg(all(test, unix))]
+#[test]
+fn capacity() {
+    use plumb::config::{Contract, Execution};
+    let root = tempfile::tempdir().unwrap();
+    let tool = root.path().join("simplex");
+    plumb::testing::executable(
+        &tool,
+        "#!/bin/sh\n[ \"$1\" = seal ] || exit 1\nexec /bin/cat \"$2\"\n",
+    );
+    let environment = Contract {
+        inherit: vec!["PATH".into()],
+        managed: vec![],
+        reject: vec![],
+        bind: Default::default(),
+    }
+    .capture([("PATH".into(), root.path().as_os_str().to_owned())])
+    .unwrap();
+    let execution = Execution::new(environment, &["simplex".into()], root.path()).unwrap();
+    let digest = "a".repeat(64);
+    let mut doc = format!(
+        "schema = 'simplex.seal/v1'\nscope = 'perish'\nname = 'parcel'\nversion = '0.1.0'\nchannel = 'stable'\nsource = '{digest}'\napi = '{digest}'\nabi = '{digest}'\n#"
+    );
+    let paths = ["parcel".to_string()];
+    let path = root.path().join("parcel");
+    doc.push_str(&"a".repeat(1024 * 1024 - doc.len()));
+    std::fs::write(&path, &doc).unwrap();
+    let seals = direct(&execution, &paths).unwrap();
+    assert_eq!(seals[0].api, digest);
+    let ordinary = execution
+        .output(&["simplex".into(), "seal".into(), paths[0].clone()])
+        .unwrap_err();
+    assert!(ordinary.contains("65536"), "{ordinary}");
+    doc.push('b');
+    std::fs::write(&path, doc).unwrap();
+    let error = direct(&execution, &paths).unwrap_err();
+    assert!(error.contains("1048576"), "{error}");
 }

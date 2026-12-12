@@ -34,7 +34,7 @@ fn stamped() {
     fixture.write("plumb.toml", "[release.simplex]\nlemmas = ['parcel']\n");
     fixture.write(
         "simplex.toml",
-        "schema = \"simplex.workspace/v1\"\nmembers = [\"lemmas/parcel\", \"lemmas/inside\", \"lemmas/unused\"]\n",
+        "schema = \"simplex.workspace/v1\"\nlemmas = [\"parcel\", \"inside\", \"unused\"]\n",
     );
     for name in ["parcel", "inside", "unused"] {
         fixture.write(
@@ -50,13 +50,13 @@ fn stamped() {
         );
         fixture.write(
             &format!("lemmas/{name}/mark.sx"),
-            "pub fn mark() -> i64 {\n    42\n}\n",
+            "pub fn mark(n: i64) -> i64 {\n    n + 1\n}\n",
         );
     }
     let first = fixture.commit("v0.1.0");
     fixture.write(
         "lemmas/inside/mark.sx",
-        "pub fn mark(n: i64) -> i64 {\n    n + 42\n}\n",
+        "pub fn mark(n: i64, m: i64) -> i64 {\n    n + m\n}\n",
     );
     fixture.write("lemmas/unused/mark.sx", "unbuildable");
     let patch = fixture.commit("private changes");
@@ -66,7 +66,7 @@ fn stamped() {
 
     fixture.write(
         "lemmas/parcel/mark.sx",
-        "pub fn mark(n: i64) -> i64 {\n    n + 42\n}\n",
+        "pub fn mark(n: i64, m: i64) -> i64 {\n    n + m\n}\n",
     );
     let breaking = fixture.commit("public change");
     let refused = fixture.stamp(&first, "v0.1.1-rc.1", &breaking).unwrap_err();
