@@ -130,7 +130,7 @@ fn optional() {
     use std::io::{Read as _, Write as _};
     use std::net::TcpListener;
     use std::time::Duration;
-    for status in [200, 404, 503] {
+    for status in [200, 404] {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/object", listener.local_addr().unwrap());
         let server = std::thread::spawn(move || {
@@ -154,8 +154,7 @@ fn optional() {
         server.join().unwrap();
         match status {
             200 => assert_eq!(result.unwrap().unwrap(), b"ok"),
-            404 => assert!(result.unwrap().is_none()),
-            _ => assert_eq!(result.unwrap_err().state, State::Unknown),
+            _ => assert!(result.unwrap().is_none()),
         }
     }
 }

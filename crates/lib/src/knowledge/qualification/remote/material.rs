@@ -1,6 +1,16 @@
 use super::super::{Fault, Result};
 use sha2::{Digest, Sha256};
 use std::io::Read;
+use std::time::{Duration, Instant};
+
+const ATTEMPTS: u32 = 3;
+
+enum Stage {
+    Held(Vec<u8>),
+    Gone,
+    Transient(Option<u16>, Fault),
+    Final(Option<u16>, Fault),
+}
 
 pub(super) struct Material<'a> {
     url: &'a str,
@@ -95,42 +105,97 @@ impl<'a> Material<'a> {
     }
 
     pub(super) fn optional(&self, agent: &ureq::Agent, limit: usize) -> Result<Option<Vec<u8>>> {
-        let started = std::time::Instant::now();
-        let response = match agent.get(self.url).header("User-Agent", "plumb").call() {
-            Ok(response) => response,
-            Err(ureq::Error::StatusCode(404)) => {
-                crate::runtime::exchange::https(
-                    "qualification.fetch",
-                    "missing",
-                    Some(404),
-                    started.elapsed(),
-                );
-                return Ok(None);
+        self.recover(|| self.once(agent, limit))
+    }
+
+    fn recover(&self, mut probe: impl FnMut() -> Stage) -> Result<Option<Vec<u8>>> {
+        let started = Instant::now();
+        for attempt in 1..=ATTEMPTS {
+            let count = attempt as u8;
+            match probe() {
+                Stage::Held(bytes) => {
+                    self.note("ok", Some(200), (count, started));
+                    return Ok(Some(bytes));
+                }
+                Stage::Gone => {
+                    self.note("missing", Some(404), (count, started));
+                    return Ok(None);
+                }
+                Stage::Final(code, fault) => {
+                    self.note("error", code, (count, started));
+                    return Err(fault);
+                }
+                Stage::Transient(code, fault) if attempt == ATTEMPTS => {
+                    self.note("error", code, (count, started));
+                    return Err(fault);
+                }
+                Stage::Transient(_, _) => {
+                    std::thread::sleep(Duration::from_millis(200 * u64::from(attempt)));
+                }
             }
-            Err(error) => {
-                let code = match &error {
-                    ureq::Error::StatusCode(code) => Some(*code),
-                    _ => None,
-                };
-                crate::runtime::exchange::https(
-                    "qualification.fetch",
-                    "error",
-                    code,
-                    started.elapsed(),
-                );
-                return Err(self.failure(error));
-            }
+        }
+        unreachable!()
+    }
+
+    fn once(&self, agent: &ureq::Agent, limit: usize) -> Stage {
+        match agent.get(self.url).header("User-Agent", "plumb").call() {
+            Ok(response) => self.complete(response.into_body().as_reader(), limit),
+            Err(ureq::Error::StatusCode(404)) => Stage::Gone,
+            Err(error) => self.classify(error),
+        }
+    }
+
+    fn complete(&self, reader: impl Read, limit: usize) -> Stage {
+        let mut bytes = Vec::new();
+        if let Err(error) = reader.take(limit as u64 + 1).read_to_end(&mut bytes) {
+            return self.broken(error);
+        }
+        if bytes.len() > limit {
+            return Stage::Final(
+                Some(200),
+                Fault::refused(self.reason("output budget exceeded")),
+            );
+        }
+        Stage::Held(bytes)
+    }
+
+    fn broken(&self, error: std::io::Error) -> Stage {
+        let retry = match error
+            .get_ref()
+            .and_then(|inner| inner.downcast_ref::<ureq::Error>())
+        {
+            Some(inner) => transient(inner),
+            None => true,
         };
-        let status = response.status().as_u16();
-        let result = self.body(response.into_body().as_reader(), limit).map(Some);
-        let outcome = if result.is_ok() { "ok" } else { "error" };
-        crate::runtime::exchange::https(
+        let fault = self.interruption(error);
+        if retry {
+            Stage::Transient(None, fault)
+        } else {
+            Stage::Final(None, fault)
+        }
+    }
+
+    fn classify(&self, error: ureq::Error) -> Stage {
+        let retry = transient(&error);
+        let code = match &error {
+            ureq::Error::StatusCode(code) => Some(*code),
+            _ => None,
+        };
+        let fault = self.failure(error);
+        if retry {
+            Stage::Transient(code, fault)
+        } else {
+            Stage::Final(code, fault)
+        }
+    }
+
+    fn note(&self, outcome: &'static str, status: Option<u16>, timing: (u8, Instant)) {
+        crate::runtime::exchange::attempt(
             "qualification.fetch",
             outcome,
-            Some(status),
-            started.elapsed(),
+            status,
+            (timing.0, timing.1.elapsed()),
         );
-        result
     }
 
     fn failure(&self, error: ureq::Error) -> Fault {
@@ -142,16 +207,13 @@ impl<'a> Material<'a> {
         self.unknown(&format!("request failed ({cause})"))
     }
 
+    #[cfg(test)]
     fn body(&self, reader: impl Read, limit: usize) -> Result<Vec<u8>> {
-        let mut bytes = Vec::new();
-        reader
-            .take(limit as u64 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|error| self.interruption(error))?;
-        if bytes.len() > limit {
-            return Err(Fault::refused(self.reason("output budget exceeded")));
+        match self.complete(reader, limit) {
+            Stage::Held(bytes) => Ok(bytes),
+            Stage::Final(_, fault) | Stage::Transient(_, fault) => Err(fault),
+            Stage::Gone => Err(self.failure(ureq::Error::StatusCode(404))),
         }
-        Ok(bytes)
     }
 
     fn interruption(&self, error: std::io::Error) -> Fault {
@@ -179,6 +241,30 @@ impl<'a> Material<'a> {
     }
 }
 
+fn transient(error: &ureq::Error) -> bool {
+    match error {
+        ureq::Error::StatusCode(code) => retryable(*code),
+        ureq::Error::Io(_)
+        | ureq::Error::ConnectionFailed
+        | ureq::Error::BodyStalled
+        | ureq::Error::Protocol(_) => true,
+        ureq::Error::Timeout(limit) => delayed(*limit),
+        _ => false,
+    }
+}
+
+fn retryable(code: u16) -> bool {
+    matches!(code, 408 | 429 | 500..=599)
+}
+
+fn delayed(limit: ureq::Timeout) -> bool {
+    !matches!(limit, ureq::Timeout::Global | ureq::Timeout::PerCall)
+}
+
 #[cfg(test)]
 #[path = "testing.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "recovery.rs"]
+mod recovery;
