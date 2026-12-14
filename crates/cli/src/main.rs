@@ -66,6 +66,8 @@ pub(crate) enum Command {
         #[command(flatten)]
         target: Root,
         #[arg(long)]
+        locked: bool,
+        #[arg(long)]
         json: bool,
     },
     #[command(

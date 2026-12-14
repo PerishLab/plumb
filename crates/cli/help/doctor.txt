@@ -1,5 +1,20 @@
 Judge this repository against the skeleton and report every finding.
 
+--locked evaluates structural, layout, document, policy and lockfile-integrity
+checks identically to default doctor, while observing direct first-party
+dependencies under the local-locked contract: lagging committed locks are
+recorded as noted findings (preserving exact versions and summary.lagging)
+instead of out of true, so exit succeeds when no out of true or blind findings
+exist. Default doctor without --locked continues to fail on lagging first-party
+dependencies.
+
+When a private package registry responds with HTTP 401 or 403 (for example
+npm.pkg.github.com without local read credentials), doctor reports a blind
+authentication-missing diagnostic pointing to NPM_CONFIG_USERCONFIG or a
+runseal read profile, distinguishing missing local credentials from a malformed
+repository manifest. The package remains unknown (latest is null/unknown, never
+claimed current) and doctor fails closed in both default and --locked modes.
+
 --json includes shape.topology (plumb.topology/v3): package identities and
 qualified sources, workspace membership, resolved features, declared edges,
 dependency kinds, target conditions, optionality, requirements and aliases.

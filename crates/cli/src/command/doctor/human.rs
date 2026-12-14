@@ -45,7 +45,7 @@ pub fn render(seen: Held<'_>) {
             dependency.name,
             dependency.requirement,
             dependency.resolution,
-            dependency.latest.as_deref().unwrap_or("?"),
+            dependency.latest.as_deref().unwrap_or("unknown"),
             dependency.seat,
         );
     }

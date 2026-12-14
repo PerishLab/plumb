@@ -7,22 +7,29 @@ use plumb_cli::{Dependency, Verdict};
 use semver::Version;
 use std::path::Path;
 
-pub fn observe(dependencies: &mut Dependencies, root: &Path, line: Option<&str>) {
-    Observer(dependencies).read(root, line);
+pub struct Query<'a> {
+    pub root: &'a Path,
+    pub line: Option<&'a str>,
+    pub locked: bool,
+}
+
+pub fn observe(dependencies: &mut Dependencies, query: Query<'_>) {
+    Observer(dependencies).read(query);
 }
 
 struct Observer<'a>(&'a mut Dependencies);
 
 impl Observer<'_> {
-    fn read(&mut self, root: &Path, line: Option<&str>) {
-        let observed = registry::observed(root);
-        self.0.locked = matches!(
-            &observed,
-            Some(Ok(held)) if held.resolution.context == "local-locked"
-        );
-        match line {
-            Some(version) => self.recorded(root, version),
-            None => registry::read(self.0, root, &observed),
+    fn read(&mut self, query: Query<'_>) {
+        let observed = registry::observed(query.root);
+        self.0.locked = query.locked
+            || matches!(
+                &observed,
+                Some(Ok(held)) if held.resolution.context == "local-locked"
+            );
+        match query.line {
+            Some(version) => self.recorded(query.root, version),
+            None => registry::read(self.0, query.root, &observed),
         }
         self.0.normalize();
     }
@@ -61,6 +68,21 @@ pub fn lagging(dependencies: &Dependencies) -> usize {
         .iter()
         .filter(|dependency| behind(dependency))
         .count()
+}
+
+pub fn status(dependency: &Dependency) -> &'static str {
+    let Some(latest) = &dependency.latest else {
+        return "unknown";
+    };
+    match (
+        Version::parse(&dependency.resolution),
+        Version::parse(latest),
+    ) {
+        (Ok(resolution), Ok(latest)) if resolution == latest => "current",
+        (Ok(resolution), Ok(latest)) if resolution < latest => "lagging",
+        (Ok(_), Ok(_)) => "ahead",
+        _ => "unknown",
+    }
 }
 
 fn behind(dependency: &Dependency) -> bool {
@@ -108,5 +130,10 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(super::lagging(&dependencies), 2);
+        assert_eq!(super::status(&dependencies.held[0]), "lagging");
+        assert_eq!(super::status(&dependencies.held[2]), "current");
+        assert_eq!(super::status(&dependencies.held[3]), "ahead");
+        assert_eq!(super::status(&dependencies.held[4]), "unknown");
+        assert_eq!(super::status(&dependencies.held[5]), "unknown");
     }
 }
