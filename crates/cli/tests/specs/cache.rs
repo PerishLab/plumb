@@ -1,5 +1,7 @@
 use super::{Home, ORIGIN, Server, query, source};
-use plumb::specs::Session;
+use plumb::specs::{Binding, Session, Writer};
+use std::collections::BTreeMap;
+use std::fs;
 use std::sync::atomic::Ordering;
 
 #[test]
@@ -17,7 +19,7 @@ fn warm() {
     let cache = home.cache();
     let fetch = |url: &str| server.routed(ORIGIN, url);
     let session = Session::new(ORIGIN, &cache, &fetch);
-    let baseline = query("v1.0.0", None);
+    let baseline = query("v1.0.0", Vec::new());
     let world = session.load("plumb", &baseline, false).unwrap();
     let seen = server.gets.load(Ordering::Relaxed);
     let args = ["specs", "pull", root, "--json"];
@@ -39,5 +41,78 @@ fn warm() {
     assert_eq!(server.gets.load(Ordering::Relaxed), seen);
     session.load("plumb", &baseline, true).expect("repair");
     assert!(home.read(&args).contains(&world.digest));
+    server.stop();
+}
+
+#[test]
+fn tampered() {
+    let server = Server::open();
+    server.publish("v1.0.0", &source("offline\n"));
+    let control = server.control();
+    let writer = Writer::new(&control);
+    let added = BTreeMap::from([("unit/added.sx".into(), b"added\n".to_vec())]);
+    let lodged = writer.lodge("plumb", 9, &added, None).expect("lodge");
+    let binding = Binding {
+        number: 9,
+        generation: &lodged.generation,
+        sequence: 1,
+        version: "v1.0.0",
+    };
+    writer.merge("plumb", &binding).expect("merge");
+
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().to_str().unwrap();
+    let manifest = dir.path().join("plumb.toml");
+    let original =
+        format!("[identity]\nns='plumb'\n[release.specs]\nsource='{ORIGIN}'\nversion='v1.0.0'\n");
+    fs::write(&manifest, &original).unwrap();
+    let home = Home(dir.path());
+    let cache = home.cache();
+    let fetch = |url: &str| server.routed(ORIGIN, url);
+    let session = Session::new(ORIGIN, &cache, &fetch);
+    let world = session
+        .load("plumb", &query("v1.0.0", Vec::new()), false)
+        .expect("warm");
+    assert!(world.files.contains_key("unit/added.sx"));
+
+    let slot = cache
+        .join("index")
+        .join(plumb::specs::digest(ORIGIN.as_bytes()))
+        .join("plumb/v1.0.0/standing.json");
+    let saved = fs::read(&slot).expect("standing");
+    let mut record: serde_json::Value = serde_json::from_slice(&saved).expect("json");
+    assert_eq!(record["tip"], 2);
+    record["tip"] = serde_json::json!(1);
+    fs::write(&slot, serde_json::to_vec(&record).unwrap()).expect("tamper");
+
+    let pulled = home.anonymous(&["specs", "pull", root, "--json"]);
+    assert!(!pulled.status.success());
+    assert!(
+        String::from_utf8_lossy(&pulled.stderr).contains("spec cache digest mismatch"),
+        "{pulled:?}"
+    );
+
+    let folded = home.anonymous(&["specs", "fold", root, "--version", "v1.0.1", "--bind"]);
+    assert!(!folded.status.success());
+    assert!(
+        String::from_utf8_lossy(&folded.stderr).contains("spec cache digest mismatch"),
+        "{folded:?}"
+    );
+    assert_eq!(fs::read_to_string(&manifest).unwrap(), original);
+
+    fs::write(&slot, &saved).expect("restore");
+    let output = home.read(&[
+        "specs",
+        "fold",
+        root,
+        "--version",
+        "v1.0.1",
+        "--bind",
+        "--json",
+    ]);
+    assert!(output.contains("unit/added.sx"), "{output}");
+    let updated = fs::read_to_string(&manifest).unwrap();
+    let target = plumb::specs::declare(&updated).unwrap().unwrap();
+    assert_eq!(target.version.as_deref(), Some("v1.0.1"));
     server.stop();
 }

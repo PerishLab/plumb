@@ -1,15 +1,30 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
-use toml_edit::{Document, Item, TableLike};
+use toml_edit::{DocumentMut, InlineTable, Item, Table, TableLike, Value};
 
-pub(super) fn install(root: &Path, text: &str, issue: u64, generation: &str) -> Result<(), String> {
-    let next = render(text, issue, generation)?;
+pub(super) fn install(
+    root: &Path,
+    text: &str,
+    number: u64,
+    generation: &str,
+) -> Result<(), String> {
+    let next = issue(text, number, generation)?;
+    commit(root, text, &next)
+}
+
+pub(super) fn fold(root: &Path, text: &str, version: &str) -> Result<(), String> {
+    let next = rolled(text, version)?;
+    commit(root, text, &next)
+}
+
+fn commit(root: &Path, text: &str, next: &str) -> Result<(), String> {
     if next == text {
         return Ok(());
     }
     let target = root.join("plumb.toml");
-    replace(&target, text, &next)
+    replace(&target, text, next)
         .map_err(|error| format!("cannot bind {}: {error}", target.display()))
 }
 
@@ -22,141 +37,150 @@ fn replace(target: &Path, text: &str, next: &str) -> std::io::Result<()> {
     draft.write_all(next.as_bytes())?;
     draft.as_file().set_permissions(metadata.permissions())?;
     if fs::read_to_string(target)? != text {
-        return Err(std::io::Error::other("manifest changed during lodge"));
+        return Err(std::io::Error::other("manifest changed during operation"));
     }
     draft.persist(target)?;
     Ok(())
 }
 
-fn render(text: &str, issue: u64, generation: &str) -> Result<String, String> {
-    let document =
-        Document::parse(text).map_err(|error| format!("cannot parse plumb.toml: {error}"))?;
-    let release = document.get("release");
-    let specs = release
-        .and_then(Item::as_table_like)
-        .and_then(|held| held.get("specs"));
-    let mut next = text.to_string();
-    let mut edits = Vec::new();
-    let mut missing = Vec::new();
-    let table = specs.and_then(Item::as_table_like);
-    let number =
-        i64::try_from(issue).map_err(|_| "spec issue number exceeds TOML integer range")?;
-    for (key, value) in [
-        ("issue", toml_edit::Value::from(number)),
-        ("generation", generation.into()),
-    ] {
-        if let Some(held) = table.and_then(|table| table.get(key)) {
-            let span = held.span().ok_or("spec binding has no source span")?;
-            let equal = match &value {
-                toml_edit::Value::Integer(_) => held.as_integer() == value.as_integer(),
-                _ => held.as_str() == value.as_str(),
-            };
-            if equal {
-                continue;
-            }
-            let value = spelling(&text[span.clone()], value);
-            edits.push((span, value));
+fn issue(text: &str, number: u64, generation: &str) -> Result<String, String> {
+    if number == 0 {
+        return Err("spec issue number must be positive".into());
+    }
+    let mut doc = text
+        .parse::<DocumentMut>()
+        .map_err(|error| format!("cannot parse plumb.toml: {error}"))?;
+    let (specs, inline) = locate(&mut doc, true)?;
+    forbid(specs)?;
+    let mut held = entries(specs)?;
+    let entry = match held.map.get(&number) {
+        Some(old) => styled(generation, old),
+        None => Value::from(generation),
+    };
+    held.map.insert(number, entry);
+    if inline || held.inline {
+        let mut table = InlineTable::new();
+        for (key, value) in held.map {
+            table.insert(key.to_string(), value);
+        }
+        specs.insert("issues", Item::Value(Value::InlineTable(table)));
+    } else {
+        let mut table = Table::new();
+        table.set_implicit(false);
+        table.set_dotted(false);
+        if let Some(decor) = held.header {
+            *table.decor_mut() = decor;
+        }
+        for (key, value) in held.map {
+            table.insert(&key.to_string(), Item::Value(value));
+        }
+        specs.insert("issues", Item::Table(table));
+    }
+    Ok(doc.to_string())
+}
+
+fn rolled(text: &str, version: &str) -> Result<String, String> {
+    let mut doc = text
+        .parse::<DocumentMut>()
+        .map_err(|error| format!("cannot parse plumb.toml: {error}"))?;
+    let (specs, _) = locate(&mut doc, false)?;
+    forbid(specs)?;
+    specs.remove("issues");
+    let value = match specs.get("version").and_then(Item::as_value) {
+        Some(old) => styled(version, old),
+        None => Value::from(version),
+    };
+    specs.insert("version", Item::Value(value));
+    Ok(doc.to_string())
+}
+
+fn locate(doc: &mut DocumentMut, implicit: bool) -> Result<(&mut dyn TableLike, bool), String> {
+    if !doc.contains_key("release") {
+        let mut table = Table::new();
+        table.set_implicit(true);
+        doc.insert("release", Item::Table(table));
+    }
+    let inline = doc["release"].is_inline_table();
+    let release = doc
+        .get_mut("release")
+        .and_then(Item::as_table_like_mut)
+        .ok_or("[release] must be a table")?;
+    if !release.contains_key("specs") {
+        if inline {
+            release.insert("specs", Item::Value(Value::InlineTable(InlineTable::new())));
         } else {
-            missing.push((key, value));
+            let mut table = Table::new();
+            table.set_implicit(implicit);
+            release.insert("specs", Item::Table(table));
         }
     }
-    if !missing.is_empty() {
-        let (offset, addition) = Layout(text).insert(release, specs, &missing)?;
-        edits.push((offset..offset, addition));
+    let item = release
+        .get_mut("specs")
+        .ok_or("[release.specs] must be a table")?;
+    let nested = inline || item.is_inline_table();
+    if !implicit && let Some(table) = item.as_table_mut() {
+        table.set_implicit(false);
     }
-    edits.sort_by_key(|(span, _)| std::cmp::Reverse(span.start));
-    for (span, value) in edits {
-        next.replace_range(span, &value);
-    }
-    Ok(next)
+    let specs = item
+        .as_table_like_mut()
+        .ok_or("[release.specs] must be a table")?;
+    Ok((specs, nested))
 }
 
-fn spelling(prior: &str, value: toml_edit::Value) -> String {
-    if let Some(value) = value.as_str() {
-        for quote in ["'''", "\"\"\"", "'"] {
-            if prior.starts_with(quote) {
-                return format!("{quote}{value}{quote}");
-            }
-        }
-    }
-    value.to_string()
-}
-
-struct Layout<'a>(&'a str);
-
-impl Layout<'_> {
-    fn insert(
-        &self,
-        release: Option<&Item>,
-        specs: Option<&Item>,
-        missing: &[(&str, toml_edit::Value)],
-    ) -> Result<(usize, String), String> {
-        if let Some(held) = specs.filter(|held| !dotted(held)) {
-            return self.inside(held, "", missing);
-        }
-        let enclosing =
-            release.filter(|held| !dotted(held) && (specs.is_some() || held.is_inline_table()));
-        if let Some(held) = enclosing {
-            return self.inside(held, "specs.", missing);
-        }
-        let ending = self.ending();
-        if specs.is_some() {
-            return Ok((0, lines("release.specs.", missing, ending)));
-        }
-        let prefix = if self.0.ends_with('\n') { "" } else { ending };
-        let addition = format!(
-            "{prefix}{ending}[release.specs]{ending}{}",
-            lines("", missing, ending)
+fn forbid(specs: &dyn TableLike) -> Result<(), String> {
+    if specs.contains_key("issue") || specs.contains_key("generation") {
+        return Err(
+            "[release.specs] legacy scalar issue/generation is forbidden; use [release.specs.issues]"
+                .into(),
         );
-        Ok((self.0.len(), addition))
     }
-
-    fn inside(
-        &self,
-        held: &Item,
-        prefix: &str,
-        missing: &[(&str, toml_edit::Value)],
-    ) -> Result<(usize, String), String> {
-        let span = held.span().ok_or("spec table has no source span")?;
-        if let Some(table) = held.as_inline_table() {
-            let mut addition = missing
-                .iter()
-                .map(|(key, value)| format!(" {prefix}{key} = {value}"))
-                .collect::<Vec<_>>()
-                .join(",");
-            if !table.is_empty() {
-                addition.push(',');
-            }
-            return Ok((span.start + 1, addition));
-        }
-        let ending = self.ending();
-        let addition = lines(prefix, missing, ending);
-        match self.0[span.end..].find('\n') {
-            Some(offset) => Ok((span.end + offset + 1, addition)),
-            None => Ok((self.0.len(), format!("{ending}{addition}"))),
-        }
-    }
-
-    fn ending(&self) -> &str {
-        if self
-            .0
-            .split_once('\n')
-            .is_some_and(|(line, _)| line.ends_with('\r'))
-        {
-            "\r\n"
-        } else {
-            "\n"
-        }
-    }
+    Ok(())
 }
 
-fn dotted(held: &Item) -> bool {
-    held.as_table_like().is_some_and(TableLike::is_dotted)
+struct Issues {
+    map: BTreeMap<u64, Value>,
+    inline: bool,
+    header: Option<toml_edit::Decor>,
 }
 
-fn lines(prefix: &str, missing: &[(&str, toml_edit::Value)], ending: &str) -> String {
-    missing
-        .iter()
-        .map(|(key, value)| format!("{prefix}{key} = {value}{ending}"))
-        .collect()
+fn entries(specs: &dyn TableLike) -> Result<Issues, String> {
+    let mut map = BTreeMap::new();
+    let Some(item) = specs.get("issues") else {
+        return Ok(Issues {
+            map,
+            inline: false,
+            header: None,
+        });
+    };
+    let inline = item.is_inline_table();
+    let header = item.as_table().map(|table| table.decor().clone());
+    let table = item
+        .as_table_like()
+        .ok_or("[release.specs.issues] must be a table")?;
+    for (key, value) in table.iter() {
+        let number = key.parse::<u64>().map_err(|_| {
+            format!("[release.specs.issues] key must be a positive decimal integer: {key}")
+        })?;
+        if number == 0 || number.to_string() != key {
+            return Err(format!(
+                "[release.specs.issues] key must be a positive decimal integer: {key}"
+            ));
+        }
+        let held = value
+            .as_value()
+            .filter(|held| held.as_str().is_some())
+            .ok_or_else(|| format!("[release.specs.issues] entry {key} must be a string"))?;
+        map.insert(number, held.clone());
+    }
+    Ok(Issues {
+        map,
+        inline,
+        header,
+    })
+}
+
+fn styled(raw: &str, old: &Value) -> Value {
+    let mut next = Value::from(raw);
+    *next.decor_mut() = old.decor().clone();
+    next
 }

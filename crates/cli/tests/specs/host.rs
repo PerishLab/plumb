@@ -246,6 +246,7 @@ impl Server {
             version: version.into(),
             files: files.clone(),
             bundle: packed,
+            retired: Vec::new(),
         };
         plumb::specs::Writer::new(&control)
             .publish("plumb", "v0.0.0", &snapshot, None)

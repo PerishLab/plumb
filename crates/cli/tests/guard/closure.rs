@@ -96,7 +96,7 @@ fn command() {
 
     let mut held = Vec::new();
     capture(Vec::new(), &mut held);
-    let expected = "35711ef4a09fdb05c6a800198950f532a9ca1adf76b32323ebdae2b86dc3bddb";
+    let expected = "030ca6d8bd55541cebc5c7c3f39aab5f55446804c3cc3f7a476d66e22ecf5792";
     assert_eq!(digest(&held), expected);
 }
 

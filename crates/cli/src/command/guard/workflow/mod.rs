@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod multi;
 mod release;
 pub(crate) mod simplex;
 mod stage;

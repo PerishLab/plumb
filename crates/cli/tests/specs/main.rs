@@ -1,6 +1,8 @@
 mod binding;
 mod cache;
 mod host;
+mod lifecycle;
+mod matrix;
 mod overlay;
 
 use host::Server;
@@ -87,10 +89,10 @@ fn source(text: &str) -> BTreeMap<String, Vec<u8>> {
     files
 }
 
-fn query(version: &str, issue: Option<Bound>) -> Query {
+fn query(version: &str, issues: Vec<Bound>) -> Query {
     Query {
         version: version.into(),
-        issue,
+        issues,
     }
 }
 
@@ -125,7 +127,7 @@ fn protocol() {
     manifest(root.path(), ORIGIN);
     let fetch = |url: &str| server.routed(ORIGIN, url);
     let session = Session::new(ORIGIN, &cache, &fetch);
-    let standing = query("v1.0.0", None);
+    let standing = query("v1.0.0", Vec::new());
     let world = session.load("plumb", &standing, false).expect("pull");
     assert_eq!(world.files.get("unit/next.sx").expect("next"), b"next\n");
     let seen = server.gets.load(Ordering::Relaxed);
@@ -135,10 +137,10 @@ fn protocol() {
     assert_eq!(server.gets.load(Ordering::Relaxed), seen);
     let bound = query(
         "v1.0.0",
-        Some(Bound {
+        vec![Bound {
             number: 7,
             generation: lodged.generation.clone(),
-        }),
+        }],
     );
     let issued = session.load("plumb", &bound, false).expect("issue");
     assert_eq!(issued.files.get("unit/next.sx").expect("probe"), b"next\n");
@@ -176,10 +178,10 @@ fn protocol() {
     assert_eq!(lodged.trim(), format!("v1/plumb/issues/8/{gen8}.json"));
     let target = query(
         "v1.0.0",
-        Some(Bound {
+        vec![Bound {
             number: 8,
             generation: gen8.clone(),
-        }),
+        }],
     );
     session.load("plumb", &target, false).expect("hydrate");
     let issue = home.read(&[
@@ -245,7 +247,7 @@ fn protocol() {
         .publish("plumb", "v1.0.0", &snapshot, None)
         .expect("publish next");
     session
-        .load("plumb", &query("v1.0.1", None), false)
+        .load("plumb", &query("v1.0.1", Vec::new()), false)
         .expect("hydrate");
     let next = home.read(&["specs", "pull", seat, "--version", "v1.0.1", "--json"]);
     assert!(next.contains("unit/sub/extra.sx"));
@@ -281,7 +283,8 @@ fn plaintext() {
     ]);
     assert!(!fold.status.success());
     assert_eq!(server.gets.load(Ordering::Relaxed), 0);
-    assert!(plumb::specs::pull(&server.endpoint, "plumb", &query("v1.0.0", None), false).is_err());
+    let standing = query("v1.0.0", Vec::new());
+    assert!(plumb::specs::pull(&server.endpoint, "plumb", &standing, false).is_err());
     server.stop();
 }
 
@@ -297,7 +300,7 @@ fn isolated() {
     let dir = tempfile::tempdir().expect("home");
     let home = Home(dir.path());
     let cache = home.cache();
-    let standing = query("v1.0.0", None);
+    let standing = query("v1.0.0", Vec::new());
     let one = |url: &str| left.routed(alpha, url);
     let two = |url: &str| right.routed(beta, url);
 

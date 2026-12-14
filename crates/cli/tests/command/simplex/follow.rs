@@ -91,7 +91,7 @@ impl Seat<'_> {
             })
         };
         Session::new(ORIGIN, &home.join("cache/specs"), &fetch)
-            .declared(&target, None, false)
+            .declared(&target, &[], false)
             .unwrap();
     }
 
