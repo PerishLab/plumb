@@ -83,11 +83,15 @@ struct World {
 struct Specs {
     origin: String,
     version: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    issue: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    generation: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    issues: Vec<Issue>,
     digest: String,
+}
+
+#[derive(serde::Serialize)]
+struct Issue {
+    number: u64,
+    generation: String,
 }
 
 pub fn bind(
@@ -203,12 +207,18 @@ pub(crate) fn hydrate(
     };
     let cache = home.join("cache").join("specs");
     let (query, loaded) =
-        plumb::specs::Session::new(&target.origin, &cache, fetch).declared(&target, None, false)?;
+        plumb::specs::Session::new(&target.origin, &cache, fetch).declared(&target, &[], false)?;
     let specs = Specs {
         origin: target.origin,
         version: loaded.version,
-        issue: query.issue.as_ref().map(|bound| bound.number),
-        generation: query.issue.map(|bound| bound.generation),
+        issues: query
+            .issues
+            .into_iter()
+            .map(|bound| Issue {
+                number: bound.number,
+                generation: bound.generation,
+            })
+            .collect(),
         digest: loaded.digest,
     };
     Ok(Some(Loaded {

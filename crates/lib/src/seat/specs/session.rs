@@ -5,11 +5,11 @@ use std::path::Path;
 
 use super::archive;
 use super::cache;
-use super::fold::{self, Generation};
+use super::fold::{self, Baseline, Generation, Slot};
 use super::seal::{self, Seal};
 use super::world::{self, Canon};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Bound {
     pub number: u64,
     pub generation: String,
@@ -18,7 +18,7 @@ pub struct Bound {
 #[derive(Clone, Debug)]
 pub struct Query {
     pub version: String,
-    pub issue: Option<Bound>,
+    pub issues: Vec<Bound>,
 }
 
 #[derive(Clone, Debug)]
@@ -34,15 +34,29 @@ pub struct Material {
     pub version: String,
     pub files: BTreeMap<String, Vec<u8>>,
     pub overlays: Vec<Generation>,
+    pub issues: Vec<Slot>,
     pub world: World,
+}
+
+#[derive(Clone, Debug)]
+pub struct Sources {
+    pub baseline: Baseline,
+    pub overlays: Vec<Generation>,
+    pub issues: Vec<Slot>,
 }
 
 pub type Fetch<'a> = &'a dyn Fn(&str) -> Result<Option<Vec<u8>>, String>;
 
-struct Layer {
-    sequence: u64,
-    generation: String,
-    files: BTreeMap<String, Vec<u8>>,
+struct Applied {
+    chain: Vec<(u64, String)>,
+    slots: Vec<Slot>,
+}
+
+pub(super) struct Layer {
+    pub(super) sequence: u64,
+    pub(super) generation: String,
+    pub(super) files: BTreeMap<String, Vec<u8>>,
+    pub(super) retire: Vec<String>,
 }
 
 pub struct Session<'a> {
@@ -76,9 +90,13 @@ impl<'a> Session<'a> {
     pub fn material(&self, ns: &str, version: &str, refresh: bool) -> Result<Material, String> {
         let query = Query {
             version: version.to_string(),
-            issue: None,
+            issues: Vec::new(),
         };
         self.open(ns, &query, refresh)
+    }
+
+    pub fn inspect(&self, ns: &str, query: &Query, refresh: bool) -> Result<Material, String> {
+        self.open(ns, query, refresh)
     }
 
     fn gather(
@@ -96,16 +114,18 @@ impl<'a> Session<'a> {
         let mut files = origin.clone();
         let mut chain = Vec::new();
         for layer in &overlays {
-            world::apply(&mut files, &layer.files)?;
+            let label = format!("spec overlay {}", layer.sequence);
+            world::apply(&mut files, &layer.files, &layer.retire, &label)?;
             chain.push((layer.sequence, layer.generation.clone()));
         }
-        let issue = self.issue(ns, query, &mut files, &mut keys)?;
+        let applied = self.issues(ns, query, &mut files, &mut keys)?;
+        world::check(&files)?;
         let digest = Canon {
             ns,
             version: &query.version,
             baseline: &baseline.digest,
             chain: &chain,
-            issue: issue.as_ref(),
+            issues: &applied.chain,
             files: &files,
         }
         .digest();
@@ -120,14 +140,18 @@ impl<'a> Session<'a> {
             files: origin,
             overlays: overlays
                 .into_iter()
-                .map(|layer| Generation { files: layer.files })
+                .map(|layer| Generation {
+                    files: layer.files,
+                    retire: layer.retire,
+                })
                 .collect(),
+            issues: applied.slots,
             world,
         };
         Ok((material, keys, sequence))
     }
 
-    fn baseline(&self, ns: &str, query: &Query, seal: &Seal) -> Result<(), String> {
+    pub(super) fn baseline(&self, ns: &str, query: &Query, seal: &Seal) -> Result<(), String> {
         if seal.kind != "baseline" {
             return Err("spec baseline seal does not match".into());
         }
@@ -137,7 +161,7 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
-    fn overlays(
+    pub(super) fn overlays(
         &self,
         ns: &str,
         version: &str,
@@ -169,6 +193,7 @@ impl<'a> Session<'a> {
                 sequence,
                 generation,
                 files,
+                retire: seal.retire,
             });
             sequence += 1;
             if sequence > 100_000 {
@@ -178,16 +203,12 @@ impl<'a> Session<'a> {
         Ok((overlays, sequence))
     }
 
-    fn issue(
+    pub(super) fn seal(
         &self,
         ns: &str,
-        query: &Query,
-        files: &mut BTreeMap<String, Vec<u8>>,
+        bound: &Bound,
         keys: &mut Vec<String>,
-    ) -> Result<Option<(u64, String)>, String> {
-        let Some(bound) = &query.issue else {
-            return Ok(None);
-        };
+    ) -> Result<Seal, String> {
         let key = seal::issue(ns, bound.number, &bound.generation);
         let seal = self.named(&key, keys)?;
         if seal.kind != "issue" || seal.ns != ns {
@@ -199,11 +220,36 @@ impl<'a> Session<'a> {
         if seal.generation.as_deref() != Some(bound.generation.as_str()) {
             return Err("spec issue seal does not match".into());
         }
-        world::apply(files, &self.object(&seal, keys)?)?;
-        Ok(Some((bound.number, bound.generation.clone())))
+        Ok(seal)
     }
 
-    fn named(&self, key: &str, keys: &mut Vec<String>) -> Result<Seal, String> {
+    fn issues(
+        &self,
+        ns: &str,
+        query: &Query,
+        files: &mut BTreeMap<String, Vec<u8>>,
+        keys: &mut Vec<String>,
+    ) -> Result<Applied, String> {
+        let mut chain = Vec::with_capacity(query.issues.len());
+        let mut slots = Vec::with_capacity(query.issues.len());
+        let mut touched = BTreeMap::new();
+        for bound in &query.issues {
+            let seal = self.seal(ns, bound, keys)?;
+            let members = self.object(&seal, keys)?;
+            world::touch(&mut touched, bound.number, &members, &seal.retire)?;
+            let label = format!("spec issue #{}", bound.number);
+            world::apply(files, &members, &seal.retire, &label)?;
+            chain.push((bound.number, bound.generation.clone()));
+            slots.push(Slot {
+                number: bound.number,
+                files: members,
+                retire: seal.retire,
+            });
+        }
+        Ok(Applied { chain, slots })
+    }
+
+    pub(super) fn named(&self, key: &str, keys: &mut Vec<String>) -> Result<Seal, String> {
         self.optional(key, keys)?
             .ok_or_else(|| format!("spec object {key} is missing"))
     }
@@ -219,7 +265,7 @@ impl<'a> Session<'a> {
         Ok(Some(seal))
     }
 
-    fn object(
+    pub(super) fn object(
         &self,
         seal: &Seal,
         keys: &mut Vec<String>,
@@ -232,7 +278,7 @@ impl<'a> Session<'a> {
         if bytes.len() as u64 != seal.size {
             return Err("spec archive is truncated".into());
         }
-        let files = archive::unpack(&bytes)?;
+        let files = archive::open(&bytes, !seal.retire.is_empty())?;
         seal.bind(&files)?;
         if matches!(self.mode, Mode::Refresh) {
             cache::replace(&path, &bytes)?;

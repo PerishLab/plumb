@@ -2,6 +2,8 @@ mod archive;
 mod authority;
 #[cfg(feature = "depot")]
 mod bucket;
+mod multi;
+mod rollover;
 mod scope;
 
 use std::collections::BTreeMap;
@@ -53,7 +55,7 @@ fn cached() {
     let root = tempfile::tempdir().expect("cache");
     let query = Query {
         version: "v1.0.0".into(),
-        issue: None,
+        issues: Vec::new(),
     };
     let session = Session::new(ORIGIN, root.path(), &fetch);
     let first = session.load("plumb", &query, false).expect("pull");
@@ -160,10 +162,10 @@ fn folded() {
     assert!(!minor.files.contains_key("unit/mark.sx"));
     let query = Query {
         version: "v1.0.0".into(),
-        issue: Some(Bound {
+        issues: vec![Bound {
             number: 7,
             generation,
-        }),
+        }],
     };
     let world = session.load("plumb", &query, true).expect("issue");
     assert_eq!(world.files.get("unit/next.sx").expect("probe"), b"next\n");
@@ -191,7 +193,7 @@ fn short() {
     let root = tempfile::tempdir().expect("cache");
     let query = Query {
         version: "v1.0.0".into(),
-        issue: None,
+        issues: Vec::new(),
     };
     let session = Session::new(ORIGIN, root.path(), &fetch);
     let error = session.load("plumb", &query, false).unwrap_err();

@@ -1,3 +1,4 @@
+use super::multi;
 use super::simplex::{Guard, resolve};
 use super::tree::Tree;
 use crate::command::guard::world::{Binding, digest};
@@ -6,17 +7,18 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 
-const ORIGIN: &str = "https://specs.simplex.perish.uk";
+pub(super) const ORIGIN: &str = "https://specs.simplex.perish.uk";
 const RELEASE: &str = "https://releases.simplex.perish.uk";
 const MARK: &str = "pub fn mark(seed: i64) -> i64 {\n    seed + 42\n}\n";
 const ENTRY: &str = "import parcel.mark\n\npub fn main() -> i64 {\n    mark.mark(0) - 42\n}\n";
-const PASS: &str = "import parcel.mark\n\npub fn main() -> i64 {\n    mark.mark(0) - 42\n}\n";
+pub(super) const PASS: &str =
+    "import parcel.mark\n\npub fn main() -> i64 {\n    mark.mark(0) - 42\n}\n";
 const FAIL: &str = "import parcel.mark\n\npub fn main() -> i64 {\n    mark.mark(1) - 42\n}\n";
 
-struct Seat<'a>(&'a Path);
+pub(super) struct Seat<'a>(pub(super) &'a Path);
 
 impl Seat<'_> {
-    fn write(&self, rel: &str, body: &str) {
+    pub(super) fn write(&self, rel: &str, body: &str) {
         let path = self.0.join(rel);
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).unwrap();
@@ -24,7 +26,7 @@ impl Seat<'_> {
         std::fs::write(path, body).unwrap();
     }
 
-    fn git(&self, args: &[&str]) {
+    pub(super) fn git(&self, args: &[&str]) {
         let out = Command::new("git")
             .args([
                 "-c",
@@ -80,7 +82,7 @@ impl Seat<'_> {
     }
 }
 
-fn plant(
+pub(super) fn plant(
     store: &mut BTreeMap<String, Vec<u8>>,
     key: &str,
     files: &BTreeMap<String, Vec<u8>>,
@@ -195,7 +197,7 @@ fn specs() {
     let target = plumb::specs::declare(&declared).unwrap().unwrap();
     let cache = home.path().join("cache/specs");
     plumb::specs::Session::new(ORIGIN, &cache, &|url| Ok(store.get(url).cloned()))
-        .declared(&target, None, true)
+        .declared(&target, &[], true)
         .unwrap();
     let overlaid = resolve(&tree, "tree-hash".into(), &mut exec, &offline).unwrap();
     assert_ne!(overlaid.input, bound.input);
@@ -218,7 +220,7 @@ fn specs() {
     let key = format!("v1/simplex/issues/9/{issue}.json");
     plant(&mut store, &key, &next, &seal);
     let pinned = format!(
-        "{base}[release.specs]\nversion = \"v0.1.0\"\nissue = 9\ngeneration = \"{issue}\"\n"
+        "{base}[release.specs]\nversion = \"v0.1.0\"\n[release.specs.issues]\n9 = \"{issue}\"\n"
     );
     seat.write("plumb.toml", &pinned);
     seat.git(&["add", "plumb.toml"]);
@@ -235,6 +237,12 @@ fn specs() {
             .input,
         issued.input
     );
+    let prior = multi::Prior {
+        base,
+        issue: &issue,
+        input: &issued.input,
+    };
+    multi::check(&seat, &mut exec, &mut store, &prior);
 }
 
 #[test]

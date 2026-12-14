@@ -1,11 +1,11 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::archive;
 use super::authority::Manifest;
 use super::cache;
-use super::fold::{Baseline, Next, Snapshot};
-use super::seal::{self, Claim, Seal};
-use super::session::Session;
+use super::fold::{Generation, Layers, Next, Snapshot};
+use super::seal::{self, Claim, History, Seal};
+use super::session::{Bound, Query, Session};
 use crate::seat::bucket::{Condition, Control, Outcome, Policy};
 
 mod overlay;
@@ -21,6 +21,11 @@ pub struct Writer<'a> {
     control: &'a Control,
 }
 
+pub struct Patch<'a> {
+    pub files: &'a BTreeMap<String, Vec<u8>>,
+    pub retire: &'a [String],
+}
+
 pub struct Binding<'a> {
     pub number: u64,
     pub generation: &'a str,
@@ -32,6 +37,8 @@ pub struct Request<'a> {
     pub ns: &'a str,
     pub authority: &'a str,
     pub from: &'a str,
+    pub issues: &'a [Bound],
+    pub extra: &'a [Generation],
     pub next: &'a Next<'a>,
 }
 
@@ -69,24 +76,40 @@ impl<'a> Writer<'a> {
         files: &BTreeMap<String, Vec<u8>>,
         generation: Option<&str>,
     ) -> Result<Receipt, String> {
+        let patch = Patch { files, retire: &[] };
+        self.patch(ns, number, &patch, generation)
+    }
+
+    pub fn patch(
+        &self,
+        ns: &str,
+        number: u64,
+        patch: &Patch<'_>,
+        generation: Option<&str>,
+    ) -> Result<Receipt, String> {
         super::authority::ident(ns)?;
         if number == 0 {
             return Err("spec issue number is empty".into());
         }
-        let bundle = archive::pack(files)?;
+        let retire = retires(patch.retire)?;
+        if patch.files.is_empty() && retire.is_empty() {
+            return Err("spec lodge requires at least one unit source or retirement".into());
+        }
+        let bundle = archive::layer(patch.files, !retire.is_empty())?;
         let generation = match generation {
             Some(value) => {
                 seal::hex(value, "spec generation")?;
                 value.to_string()
             }
-            None => bundle.digest.clone(),
+            None if retire.is_empty() => bundle.digest.clone(),
+            None => stamped(&bundle.digest, &retire),
         };
         let claim = Claim {
             ns,
             generation: &generation,
             bundle: &bundle,
         };
-        let body = Seal::issue(&claim, number)?.encode()?;
+        let body = Seal::retired(&claim, number, &retire)?.encode()?;
         self.put(
             &seal::object(&bundle.digest),
             &bundle.bytes,
@@ -103,6 +126,28 @@ impl<'a> Writer<'a> {
         })
     }
 
+    pub fn standing(
+        &self,
+        ns: &str,
+        origin: &str,
+        version: &str,
+    ) -> Result<BTreeMap<String, Vec<u8>>, String> {
+        let root = cache::home()?;
+        let fetch = |url: &str| fetch(self.control, origin, url);
+        let session = Session::new(origin, &root, &fetch);
+        let query = Query {
+            version: version.to_string(),
+            issues: Vec::new(),
+        };
+        match session.load(ns, &query, true) {
+            Ok(world) => Ok(world.files),
+            Err(remote) => session
+                .load(ns, &query, false)
+                .map(|world| world.files)
+                .map_err(|_| remote),
+        }
+    }
+
     pub fn publish(
         &self,
         ns: &str,
@@ -116,7 +161,12 @@ impl<'a> Writer<'a> {
             generation: &snapshot.bundle.digest,
             bundle: &snapshot.bundle,
         };
-        let body = Seal::baseline(&claim, &snapshot.version, Some(prior), audit)?.encode()?;
+        let history = History {
+            prior: Some(prior),
+            audit,
+            retired: &snapshot.retired,
+        };
+        let body = Seal::rolled(&claim, &snapshot.version, &history)?.encode()?;
         self.put(
             &seal::object(&snapshot.bundle.digest),
             &snapshot.bundle.bytes,
@@ -169,17 +219,59 @@ impl Request<'_> {
 
     pub fn run(&self, control: Option<&Control>) -> Result<Snapshot, String> {
         let root = cache::home()?;
-        let held = Session::new(self.authority, &root, super::session::TRANSPORT)
-            .material(self.ns, self.from, true)?;
-        let origin = Baseline {
-            version: held.version,
-            files: held.files,
+        let query = Query {
+            version: self.from.to_string(),
+            issues: self.issues.to_vec(),
         };
-        let snapshot = origin.fold(&held.overlays, self.next)?;
+        let held = match control {
+            Some(control) => {
+                let reader = |url: &str| fetch(control, self.authority, url);
+                Session::new(self.authority, &root, &reader).sources(self.ns, &query, true)?
+            }
+            None => Session::new(self.authority, &root, super::session::TRANSPORT)
+                .sources(self.ns, &query, false)?,
+        };
+        let layers = Layers {
+            overlays: &held.overlays,
+            issues: &held.issues,
+            extra: self.extra,
+        };
+        let snapshot = held.baseline.merge(&layers, self.next)?;
         if let Some(control) = control {
             Writer::new(control).publish(self.ns, self.from, &snapshot, self.next.audit)?;
         }
         Ok(snapshot)
+    }
+}
+
+fn retires(list: &[String]) -> Result<Vec<String>, String> {
+    let mut held = BTreeSet::new();
+    for path in list {
+        archive::admit(path)?;
+        if !held.insert(path.clone()) {
+            return Err(format!("duplicate spec retire path: {path}"));
+        }
+    }
+    Ok(held.into_iter().collect())
+}
+
+fn stamped(archive: &str, retire: &[String]) -> String {
+    let mut text = format!("archive {archive}\n");
+    for path in retire {
+        text.push_str(&format!("retire {path}\n"));
+    }
+    super::digest(text.as_bytes())
+}
+
+fn fetch(control: &Control, origin: &str, url: &str) -> Result<Option<Vec<u8>>, String> {
+    let prefix = format!("{}/", origin.trim_end_matches('/'));
+    let key = url
+        .strip_prefix(&prefix)
+        .ok_or_else(|| format!("unexpected spec url: {url}"))?;
+    match control.read(key)? {
+        Outcome::Held(payload) => Ok(Some(payload.body)),
+        Outcome::Missing => Ok(None),
+        Outcome::Stale => Err(format!("spec object {key} is stale")),
     }
 }
 

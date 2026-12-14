@@ -1,9 +1,11 @@
 mod binding;
 mod harvest;
+mod seat;
 
 use clap::Subcommand;
 use plumb::cli::Root;
-use plumb::specs::{Bound, Manifest, Next, Receipt, Snapshot, World};
+use plumb::specs::{Bound, Next, Snapshot, World};
+use seat::{Fold, Lodged, Seat};
 use std::path::{Path, PathBuf};
 
 #[derive(Subcommand)]
@@ -19,11 +21,19 @@ pub enum Deed {
         target: Root,
         #[arg(long)]
         issue: u64,
-        #[arg(long)]
-        dir: PathBuf,
+        #[arg(
+            long,
+            help = "Directory of .sx unit specs (optional when --retire is given)"
+        )]
+        dir: Option<PathBuf>,
+        #[arg(long, help = "Relative .sx spec path to retire")]
+        retire: Vec<String>,
         #[arg(long)]
         generation: Option<String>,
-        #[arg(long, help = "Bind the verified issue and generation in plumb.toml")]
+        #[arg(
+            long,
+            help = "Bind the verified issue and generation in [release.specs.issues] in plumb.toml"
+        )]
         bind: bool,
     },
     #[command(about = "Record a merged issue generation in the overlay sequence")]
@@ -42,157 +52,68 @@ pub enum Deed {
         #[arg(long, help = "Baseline version (defaults to [release.specs] version)")]
         version: Option<String>,
     },
-    #[command(about = "Fetch a baseline, its overlays, and an optional issue generation")]
+    #[command(about = "Fetch a baseline, its overlays, and optional issue generations")]
     Pull {
         #[command(flatten)]
         target: Root,
         #[arg(long, help = "Baseline version (defaults to [release.specs])")]
         version: Option<String>,
         #[arg(long)]
-        issue: Option<u64>,
-        #[arg(long, requires = "issue")]
-        generation: Option<String>,
+        issue: Vec<u64>,
+        #[arg(long)]
+        generation: Vec<String>,
         #[arg(long)]
         refresh: bool,
         #[arg(long)]
         json: bool,
     },
-    #[command(about = "Fold merged overlays into the next baseline snapshot")]
+    #[command(about = "Fold overlays and in-flight issues into the next baseline snapshot")]
     Fold {
         #[command(flatten)]
         target: Root,
-        #[arg(long)]
-        from: String,
-        #[arg(long)]
+        #[arg(
+            long,
+            help = "Prior baseline version (defaults to [release.specs] version)"
+        )]
+        from: Option<String>,
+        #[arg(long, alias = "version", help = "Next baseline version")]
         to: String,
         #[arg(long)]
         audit: Option<String>,
         #[arg(long)]
         retire: Vec<String>,
+        #[arg(long, help = "Additional local .sx overlay directory to fold")]
+        overlay: Vec<PathBuf>,
         #[arg(long)]
         publish: bool,
+        #[arg(
+            long,
+            help = "Update [release.specs] version and clear [release.specs.issues] in plumb.toml"
+        )]
+        bind: bool,
         #[arg(long)]
         json: bool,
     },
 }
 
-pub struct Seat<'a> {
-    root: &'a Path,
-}
-
-impl<'a> Seat<'a> {
-    pub fn new(root: &'a Path) -> Self {
-        Self { root }
-    }
-
-    pub fn authority(&self) -> Result<String, String> {
-        plumb::specs::source(&document(self.root)?)
-    }
-
-    pub fn lodge(
-        &self,
-        dir: &Path,
-        issue: u64,
-        generation: Option<&str>,
-        bind: bool,
-    ) -> Result<Receipt, String> {
-        let text = document(self.root)?;
-        let manifest = Manifest::parse(&text)?;
-        let ns = manifest.namespace();
-        if bind && i64::try_from(issue).is_err() {
-            return Err("spec issue number exceeds TOML integer range".into());
-        }
-        let files = harvest::units(dir)?;
-        let control = plumb::specs::Writer::declared(&manifest)?;
-        let receipt = plumb::specs::Writer::new(&control).lodge(ns, issue, &files, generation)?;
-        if bind {
-            binding::install(self.root, &text, issue, &receipt.generation)?;
-        }
-        Ok(receipt)
-    }
-
-    pub fn merge(
-        &self,
-        issue: u64,
-        generation: &str,
-        sequence: Option<u64>,
-        version: Option<&str>,
-    ) -> Result<Receipt, String> {
-        let text = document(self.root)?;
-        let manifest = Manifest::parse(&text)?;
-        let ns = manifest.namespace();
-        let version = match version {
-            Some(held) => held,
-            None => manifest.version()?,
-        };
-        let control = plumb::specs::Writer::declared(&manifest)?;
-        let writer = plumb::specs::Writer::new(&control);
-        let Some(sequence) = sequence else {
-            return writer.append(ns, issue, generation, version);
-        };
-        let binding = plumb::specs::Binding {
-            number: issue,
-            generation,
-            sequence,
-            version,
-        };
-        writer.merge(ns, &binding)
-    }
-
-    pub fn pull(
-        &self,
-        version: Option<&str>,
-        issue: Option<Bound>,
-        refresh: bool,
-    ) -> Result<World, String> {
-        let text = document(self.root)?;
-        let Some(version) = version else {
-            let target = plumb::specs::declare(&text)?
-                .ok_or("plumb specs pull requires [release.specs] or --version")?;
-            return target.pull(issue, refresh);
-        };
-        let ns = plumb::specs::namespace(&text)?;
-        let origin = plumb::specs::source(&text)?;
-        let query = plumb::specs::Query {
-            version: version.to_string(),
-            issue,
-        };
-        plumb::specs::pull(&origin, &ns, &query, refresh)
-    }
-
-    pub fn fold(&self, from: &str, next: &Next<'_>, publish: bool) -> Result<Snapshot, String> {
-        let text = document(self.root)?;
-        let manifest = Manifest::parse(&text)?;
-        let origin = manifest.source()?;
-        let control = publish
-            .then(|| plumb::specs::Writer::declared(&manifest))
-            .transpose()?;
-        plumb::specs::Request {
-            ns: manifest.namespace(),
-            authority: &origin,
-            from,
-            next,
-        }
-        .run(control.as_ref())
-    }
-}
-
 struct Shown<'a> {
     root: &'a str,
     version: Option<&'a str>,
-    number: Option<u64>,
-    generation: Option<String>,
+    numbers: Vec<u64>,
+    generations: Vec<String>,
     refresh: bool,
     json: bool,
 }
 
 struct Rollover<'a> {
     root: &'a str,
-    from: &'a str,
+    from: Option<&'a str>,
     to: &'a str,
     audit: Option<String>,
     retire: Vec<String>,
+    overlay: Vec<PathBuf>,
     publish: bool,
+    bind: bool,
     json: bool,
 }
 
@@ -203,15 +124,19 @@ pub fn run(deed: Deed) -> i32 {
             target,
             issue,
             dir,
+            retire,
             generation,
             bind,
         } => {
             let seat = Seat::new(Path::new(&target.root));
-            report(
-                &seat
-                    .lodge(&dir, issue, generation.as_deref(), bind)
-                    .map(|held| held.key),
-            )
+            let input = Lodged {
+                dir: dir.as_deref(),
+                issue,
+                retire: &retire,
+                generation: generation.as_deref(),
+                bind,
+            };
+            report(&seat.lodge(&input).map(|held| held.key))
         }
         Deed::Merge {
             target,
@@ -237,8 +162,8 @@ pub fn run(deed: Deed) -> i32 {
         } => Shown {
             root: &target.root,
             version: version.as_deref(),
-            number: issue,
-            generation,
+            numbers: issue,
+            generations: generation,
             refresh,
             json,
         }
@@ -249,15 +174,19 @@ pub fn run(deed: Deed) -> i32 {
             to,
             audit,
             retire,
+            overlay,
             publish,
+            bind,
             json,
         } => Rollover {
             root: &target.root,
-            from: &from,
+            from: from.as_deref(),
             to: &to,
             audit,
             retire,
+            overlay,
             publish,
+            bind,
             json,
         }
         .render(),
@@ -266,11 +195,11 @@ pub fn run(deed: Deed) -> i32 {
 
 impl Shown<'_> {
     fn render(&self) -> i32 {
-        let issue = match bound(self.number, self.generation.clone()) {
-            Ok(issue) => issue,
+        let issues = match bounds(&self.numbers, &self.generations) {
+            Ok(issues) => issues,
             Err(error) => return fail(&error),
         };
-        match Seat::new(Path::new(self.root)).pull(self.version, issue, self.refresh) {
+        match Seat::new(Path::new(self.root)).pull(self.version, &issues, self.refresh) {
             Ok(world) => emit(self.json, &listed(&world), &world.digest),
             Err(error) => fail(&error),
         }
@@ -284,26 +213,42 @@ impl Rollover<'_> {
             audit: self.audit.as_deref(),
             retire: &self.retire,
         };
-        match Seat::new(Path::new(self.root)).fold(self.from, &next, self.publish) {
+        let input = Fold {
+            from: self.from,
+            overlay: &self.overlay,
+            next: &next,
+            publish: self.publish,
+            bind: self.bind,
+        };
+        match Seat::new(Path::new(self.root)).fold(&input) {
             Ok(snapshot) => emit(self.json, &folded(&snapshot), &snapshot.bundle.digest),
             Err(error) => fail(&error),
         }
     }
 }
 
-fn bound(number: Option<u64>, generation: Option<String>) -> Result<Option<Bound>, String> {
-    match (number, generation) {
-        (None, None) => Ok(None),
-        (Some(number), Some(generation)) => Ok(Some(Bound { number, generation })),
-        (Some(_), None) => Err("spec issue generation is missing".into()),
-        (None, Some(_)) => Err("spec issue number is missing".into()),
+fn bounds(numbers: &[u64], generations: &[String]) -> Result<Vec<Bound>, String> {
+    if numbers.len() > generations.len() {
+        return Err("spec issue generation is missing".into());
     }
-}
-
-fn document(root: &Path) -> Result<String, String> {
-    let path = root.join("plumb.toml");
-    std::fs::read_to_string(&path)
-        .map_err(|error| format!("cannot read {}: {error}", path.display()))
+    if generations.len() > numbers.len() {
+        return Err("spec issue number is missing".into());
+    }
+    let mut issues: Vec<Bound> = numbers
+        .iter()
+        .zip(generations.iter())
+        .map(|(&number, generation)| Bound {
+            number,
+            generation: generation.clone(),
+        })
+        .collect();
+    issues.sort_by_key(|bound| bound.number);
+    for pair in issues.windows(2) {
+        if pair[0].number == pair[1].number {
+            return Err(format!("duplicate spec issue #{}", pair[0].number));
+        }
+    }
+    Ok(issues)
 }
 
 fn listed(world: &World) -> serde_json::Value {
@@ -322,6 +267,7 @@ fn folded(snapshot: &Snapshot) -> serde_json::Value {
         "digest": snapshot.bundle.digest,
         "version": snapshot.version,
         "files": snapshot.files.keys().collect::<Vec<_>>(),
+        "retired": snapshot.retired,
     })
 }
 

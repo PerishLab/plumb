@@ -1,5 +1,6 @@
 use super::session::{Bound, Fetch, Query};
 use serde::Deserialize;
+use std::collections::BTreeMap;
 
 #[derive(Deserialize)]
 pub struct Manifest {
@@ -26,8 +27,8 @@ struct Release {
 pub struct Declaration {
     pub source: Option<String>,
     pub version: Option<String>,
-    pub issue: Option<u64>,
-    pub generation: Option<String>,
+    #[serde(default)]
+    pub issues: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug)]
@@ -36,7 +37,7 @@ pub struct Target {
     pub origin: String,
     pub release: Option<String>,
     pub version: Option<String>,
-    pub issue: Option<Bound>,
+    pub issues: Vec<Bound>,
 }
 
 #[derive(Deserialize)]
@@ -60,21 +61,25 @@ impl Declaration {
         Ok(())
     }
 
-    pub fn bound(&self) -> Result<Option<Bound>, String> {
-        match (self.issue, self.generation.as_deref()) {
-            (None, None) => Ok(None),
-            (Some(_), None) | (None, Some(_)) => {
-                Err("[release.specs] issue and generation must be declared together".into())
+    pub fn bound(&self) -> Result<Vec<Bound>, String> {
+        let mut bounds = Vec::with_capacity(self.issues.len());
+        for (key, generation) in &self.issues {
+            let number = key.parse::<u64>().map_err(|_| {
+                format!("[release.specs.issues] key must be a positive decimal integer: {key}")
+            })?;
+            if number == 0 || number.to_string() != *key {
+                return Err(format!(
+                    "[release.specs.issues] key must be a positive decimal integer: {key}"
+                ));
             }
-            (Some(0), Some(_)) => Err("[release.specs] issue must be positive".into()),
-            (Some(number), Some(generation)) => {
-                super::seal::hex(generation, "spec generation")?;
-                Ok(Some(Bound {
-                    number,
-                    generation: generation.to_string(),
-                }))
-            }
+            super::seal::hex(generation, "spec generation")?;
+            bounds.push(Bound {
+                number,
+                generation: generation.clone(),
+            });
         }
+        bounds.sort_by_key(|bound| bound.number);
+        Ok(bounds)
     }
 }
 
@@ -89,7 +94,7 @@ impl Target {
         };
         Ok(Query {
             version,
-            issue: self.issue.clone(),
+            issues: self.issues.clone(),
         })
     }
 
@@ -154,6 +159,13 @@ impl Manifest {
             .ok_or_else(|| "[release.specs] version is unset".into())
     }
 
+    pub fn issues(&self) -> Result<Vec<Bound>, String> {
+        match &self.release.specs {
+            Some(specs) => specs.bound(),
+            None => Ok(Vec::new()),
+        }
+    }
+
     pub(super) fn bucket(&self, explicit: Option<String>) -> Result<String, String> {
         if let Some(bucket) = explicit {
             return Ok(bucket);
@@ -198,13 +210,13 @@ pub fn declare(text: &str) -> Result<Option<Target>, String> {
                 .to_string(),
         )
     };
-    let issue = specs.bound()?;
+    let issues = specs.bound()?;
     Ok(Some(Target {
         ns: held.identity.ns,
         origin,
         release,
         version: specs.version,
-        issue,
+        issues,
     }))
 }
 

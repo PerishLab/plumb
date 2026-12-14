@@ -1,12 +1,13 @@
 use serde::Deserialize;
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Source {
     pub source: Option<String>,
     pub version: Option<String>,
-    pub issue: Option<u64>,
-    pub generation: Option<String>,
+    #[serde(default)]
+    pub issues: BTreeMap<String, String>,
 }
 
 impl Source {
@@ -14,8 +15,7 @@ impl Source {
         plumb::seat::specs::Declaration {
             source: self.source.clone(),
             version: self.version.clone(),
-            issue: self.issue,
-            generation: self.generation.clone(),
+            issues: self.issues.clone(),
         }
         .validate(ns)
     }

@@ -7,9 +7,13 @@ origins are rejected.
 
 Lodge writes a pure .sx archive and its seal with If-None-Match: *. An
 immutable key that already holds different bytes fails closed. Replaying the
-same digest and generation succeeds. After verifying the stored archive and
-seal, lodge --bind updates issue and generation in [release.specs] in plumb.toml.
-Without --bind, lodge leaves the manifest untouched.
+same digest and generation succeeds. Pass --retire <REL.SX> (repeatable) to
+retire standing spec paths; when --retire is non-empty, --dir is optional and
+an empty archive produces a deterministic empty tar tombstone. After verifying
+the stored archive and seal, lodge --bind inserts or updates the entry in
+[release.specs.issues] in plumb.toml sorted numerically ascending by issue
+number, and refuses legacy scalar issue or generation keys. Without --bind,
+lodge leaves the manifest untouched.
 
 Writes use PLUMB_SPECS_ENDPOINT, PLUMB_SPECS_ACCESS_KEY_ID, and either
 PLUMB_SPECS_SECRET_ACCESS_KEY or PLUMB_SPECS_SECRET_ACCESS_KEY_FILE.
@@ -18,8 +22,10 @@ perish-<ns>-specs and [release.specs] source must explicitly match
 https://specs.<ns>.perish.uk for the namespace in [identity] ns.
 
 Pull needs no write credential. It fetches the standing vX.Y.Z baseline, the
-overlay sequence merged onto that baseline, and an optional issue generation,
-checks every sha256, and stores the objects under $SIMPLEX_HOME/cache/specs.
+overlay sequence merged onto that baseline, and all declared or requested issue
+generations in numeric ascending order, checks every sha256, applies retire
+tombstones, refuses any same-path conflict between distinct in-flight issues,
+and stores the objects under $SIMPLEX_HOME/cache/specs.
 When SIMPLEX_HOME is unset the cache is $HOME/.simplex/cache/specs. Immutable
 blobs stay create-only. The cache index may be replaced when --refresh sees a
 new overlay. A second pull of the same immutable set does not repeat those
@@ -35,7 +41,11 @@ appends with If-None-Match: * and refuses conflicting bytes. An explicit
 The key is v1/<ns>/overlays/<version>/<sequence>.json. Each baseline starts
 its own overlay sequence.
 
-Fold turns the standing baseline plus the overlays merged onto it into the
-next patch baseline. A minor version requires --audit. --retire is only valid
-on that audited rollover. --publish writes the new baseline with the same
-create-only seat.
+Fold aggregates the standing baseline, its merged overlays, all in-flight
+[release.specs.issues] entries (refusing any cross-issue same-path conflict),
+any explicit --overlay directories, and all retirements into the next baseline
+snapshot. A patch bump forbids --audit and any retirement. A minor (x.(y+1).0)
+or major ((x+1).0.0) rollover requires --audit and records retired paths in the
+baseline seal's folded.retired audit record. --publish writes the new baseline
+with the same create-only seat. --bind updates [release.specs] version and
+atomically clears [release.specs.issues] in plumb.toml.

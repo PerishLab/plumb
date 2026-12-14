@@ -12,7 +12,21 @@ pub struct Bundle {
 }
 
 pub fn pack(files: &BTreeMap<String, Vec<u8>>) -> Result<Bundle, String> {
-    if files.is_empty() {
+    layer(files, false)
+}
+
+pub fn empty() -> Bundle {
+    let bytes = vec![0u8; 1024];
+    let digest = digest(&bytes);
+    Bundle {
+        bytes,
+        digest,
+        members: Vec::new(),
+    }
+}
+
+pub(super) fn layer(files: &BTreeMap<String, Vec<u8>>, blank: bool) -> Result<Bundle, String> {
+    if files.is_empty() && !blank {
         return Err("spec archive contains no unit source".into());
     }
     let mut bytes = Vec::new();
@@ -42,52 +56,84 @@ pub fn pack(files: &BTreeMap<String, Vec<u8>>) -> Result<Bundle, String> {
 }
 
 pub fn unpack(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, String> {
-    if bytes.len() < 1024 || !bytes.len().is_multiple_of(512) {
-        return Err("spec archive is truncated".into());
-    }
-    let mut files = BTreeMap::new();
-    let mut seen = BTreeSet::new();
-    let mut offset = 0;
-    while offset + 512 <= bytes.len() {
-        let header = &bytes[offset..offset + 512];
-        offset += 512;
-        if header.iter().all(|byte| *byte == 0) {
-            let tail = bytes
-                .get(offset..offset + 512)
-                .ok_or("spec archive is truncated")?;
-            if tail.iter().any(|byte| *byte != 0) || offset + 512 != bytes.len() {
-                return Err("spec archive is truncated".into());
-            }
-            if files.is_empty() {
-                return Err("spec archive contains no unit source".into());
-            }
-            return Ok(files);
-        }
-        verify(header)?;
-        if header[156] != b'0' && header[156] != 0 {
-            return Err("spec archive contains a non-sx path".into());
-        }
-        let path = name(header)?;
-        admit(&path)?;
-        let size = octal(&header[124..136])?;
-        let end = offset
-            .checked_add(size)
-            .filter(|end| *end <= bytes.len())
-            .ok_or("spec archive is truncated")?;
-        let body = bytes[offset..end].to_vec();
-        offset = end + pad(size);
-        if offset > bytes.len() {
+    Raw(bytes).open(false)
+}
+
+pub(super) fn open(bytes: &[u8], blank: bool) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    Raw(bytes).open(blank)
+}
+
+struct Raw<'a>(&'a [u8]);
+
+impl Raw<'_> {
+    fn open(&self, blank: bool) -> Result<BTreeMap<String, Vec<u8>>, String> {
+        let bytes = self.0;
+        if bytes.len() < 1024 || !bytes.len().is_multiple_of(512) {
             return Err("spec archive is truncated".into());
         }
-        if files.contains_key(&path) {
-            return Err(format!("spec archive repeats {path}"));
+        let mut files = BTreeMap::new();
+        let mut seen = BTreeSet::new();
+        let mut offset = 0;
+        while offset + 512 <= bytes.len() {
+            let header = &bytes[offset..offset + 512];
+            offset += 512;
+            if header.iter().all(|byte| *byte == 0) {
+                let tail = bytes
+                    .get(offset..offset + 512)
+                    .ok_or("spec archive is truncated")?;
+                if tail.iter().any(|byte| *byte != 0) || offset + 512 != bytes.len() {
+                    return Err("spec archive is truncated".into());
+                }
+                if files.is_empty() && !blank {
+                    return Err("spec archive contains no unit source".into());
+                }
+                return Ok(files);
+            }
+            verify(header)?;
+            if header[156] != b'0' && header[156] != 0 {
+                return Err("spec archive contains a non-sx path".into());
+            }
+            let path = name(header)?;
+            admit(&path)?;
+            let size = Raw(&header[124..136]).octal()?;
+            let end = offset
+                .checked_add(size)
+                .filter(|end| *end <= bytes.len())
+                .ok_or("spec archive is truncated")?;
+            let body = bytes[offset..end].to_vec();
+            offset = end + pad(size);
+            if offset > bytes.len() {
+                return Err("spec archive is truncated".into());
+            }
+            if files.contains_key(&path) {
+                return Err(format!("spec archive repeats {path}"));
+            }
+            if !seen.insert(path.to_lowercase()) {
+                return Err(format!("spec archive collides on case: {path}"));
+            }
+            files.insert(path, body);
         }
-        if !seen.insert(path.to_lowercase()) {
-            return Err(format!("spec archive collides on case: {path}"));
-        }
-        files.insert(path, body);
+        Err("spec archive is truncated".into())
     }
-    Err("spec archive is truncated".into())
+
+    fn field(&self) -> Result<String, String> {
+        let end = self
+            .0
+            .iter()
+            .position(|byte| *byte == 0)
+            .unwrap_or(self.0.len());
+        String::from_utf8(self.0[..end].to_vec())
+            .map_err(|_| "spec archive path is not utf8".into())
+    }
+
+    fn octal(&self) -> Result<usize, String> {
+        let text = self.field()?;
+        let text = text.trim();
+        if text.is_empty() {
+            return Err("spec archive is truncated".into());
+        }
+        usize::from_str_radix(text, 8).map_err(|_| "spec archive is truncated".into())
+    }
 }
 
 pub fn portable(segment: &str) -> bool {
@@ -104,7 +150,7 @@ pub fn portable(segment: &str) -> bool {
     !reserved(stem)
 }
 
-pub(super) fn admit(path: &str) -> Result<(), String> {
+pub fn admit(path: &str) -> Result<(), String> {
     if path.is_empty() || path.starts_with('/') || path.contains('\\') {
         return Err(format!("spec archive contains a non-sx path: {path}"));
     }
@@ -188,8 +234,8 @@ fn split(path: &str) -> Result<(String, String), String> {
 }
 
 fn name(header: &[u8]) -> Result<String, String> {
-    let name = field(&header[..100])?;
-    let prefix = field(&header[345..500])?;
+    let name = Raw(&header[..100]).field()?;
+    let prefix = Raw(&header[345..500]).field()?;
     let path = if prefix.is_empty() {
         name
     } else {
@@ -199,14 +245,6 @@ fn name(header: &[u8]) -> Result<String, String> {
         return Err("spec archive contains a non-sx path".into());
     }
     Ok(path)
-}
-
-fn field(bytes: &[u8]) -> Result<String, String> {
-    let end = bytes
-        .iter()
-        .position(|byte| *byte == 0)
-        .unwrap_or(bytes.len());
-    String::from_utf8(bytes[..end].to_vec()).map_err(|_| "spec archive path is not utf8".into())
 }
 
 fn checksum(header: &[u8; 512]) -> u32 {
@@ -222,7 +260,7 @@ fn checksum(header: &[u8; 512]) -> u32 {
 fn verify(header: &[u8]) -> Result<(), String> {
     let mut block = [0u8; 512];
     block.copy_from_slice(header);
-    let stored = u32::try_from(octal(&header[148..156])?)
+    let stored = u32::try_from(Raw(&header[148..156]).octal()?)
         .map_err(|_| "spec archive is truncated".to_string())?;
     let field = format!("{:06o}\0 ", checksum(&block));
     block[148..156].copy_from_slice(field.as_bytes());
@@ -230,15 +268,6 @@ fn verify(header: &[u8]) -> Result<(), String> {
         return Err("spec archive checksum does not match".into());
     }
     Ok(())
-}
-
-fn octal(bytes: &[u8]) -> Result<usize, String> {
-    let text = field(bytes)?;
-    let text = text.trim();
-    if text.is_empty() {
-        return Err("spec archive is truncated".into());
-    }
-    usize::from_str_radix(text, 8).map_err(|_| "spec archive is truncated".into())
 }
 
 fn pad(size: usize) -> usize {

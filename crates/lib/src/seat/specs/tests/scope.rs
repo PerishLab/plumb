@@ -63,7 +63,7 @@ fn refreshed() {
     let session = Session::new(ORIGIN, root.path(), &fetch);
     let query = Query {
         version: "v1.0.0".into(),
-        issue: None,
+        issues: Vec::new(),
     };
     session.load("plumb", &query, false).expect("pull");
     let later = "c".repeat(64);
@@ -117,13 +117,13 @@ fn scoped() {
     let session = Session::new(ORIGIN, root.path(), &fetch);
     let standing = Query {
         version: "v1.0.0".into(),
-        issue: None,
+        issues: Vec::new(),
     };
     let world = session.load("plumb", &standing, false).expect("standing");
     assert_eq!(world.files.get("unit/stale.sx").expect("stale"), b"stale\n");
     let patch = Query {
         version: "v1.0.1".into(),
-        issue: None,
+        issues: Vec::new(),
     };
     let folded = session.load("plumb", &patch, false).expect("patch");
     assert!(!folded.files.contains_key("unit/stale.sx"));
@@ -131,7 +131,7 @@ fn scoped() {
     assert!(folded.overlays.is_empty());
     let rolled = Query {
         version: "v1.1.0".into(),
-        issue: None,
+        issues: Vec::new(),
     };
     let minor = session.load("plumb", &rolled, false).expect("minor");
     assert!(!minor.files.contains_key("unit/mark.sx"));
@@ -164,7 +164,7 @@ fn origins() {
     let root = tempfile::tempdir().expect("cache");
     let query = Query {
         version: "v1.0.0".into(),
-        issue: None,
+        issues: Vec::new(),
     };
     let first = Session::new(alpha, root.path(), &fetch)
         .load("plumb", &query, false)

@@ -1,4 +1,4 @@
-use super::super::archive::{admit, pack, portable, unpack};
+use super::super::archive::{admit, empty, layer, open, pack, portable, unpack};
 use std::collections::BTreeMap;
 
 fn files() -> BTreeMap<String, Vec<u8>> {
@@ -114,4 +114,16 @@ fn collisions() {
     assert!(pack(&pair).unwrap_err().contains("collides on case"));
     let archive = raw(&[("unit/Mark.sx", b"one\n"), ("unit/mark.sx", b"two\n")]);
     assert!(unpack(&archive).unwrap_err().contains("collides on case"));
+}
+
+#[test]
+fn tombstone() {
+    let blank = BTreeMap::new();
+    assert!(pack(&blank).is_err());
+    let bundle = layer(&blank, true).expect("empty layer");
+    assert_eq!(bundle, empty());
+    assert_eq!(bundle.bytes.len(), 1024);
+    assert!(bundle.bytes.iter().all(|byte| *byte == 0));
+    assert!(unpack(&bundle.bytes).is_err());
+    assert!(open(&bundle.bytes, true).expect("unpack").is_empty());
 }

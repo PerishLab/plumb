@@ -2,6 +2,14 @@ use std::collections::BTreeMap;
 use std::path::{Component, Path};
 
 pub(super) fn units(dir: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    let files = Harvest::collect(dir)?;
+    if files.is_empty() {
+        return Err("spec archive is empty".into());
+    }
+    Ok(files)
+}
+
+pub(super) fn optional(dir: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
     Harvest::collect(dir)
 }
 
@@ -17,9 +25,6 @@ impl<'a> Harvest<'a> {
             files: BTreeMap::new(),
         };
         harvest.walk(root)?;
-        if harvest.files.is_empty() {
-            return Err("spec archive is empty".into());
-        }
         Ok(harvest.files)
     }
 

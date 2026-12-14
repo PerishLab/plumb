@@ -5,10 +5,12 @@ and stamps immutable release markers.
 
 ## Simplex workspaces
 
-Declare external specification snapshots in `[release.specs]` in `plumb.toml`.
+Declare external specification snapshots in `[release.specs]` and active
+in-flight Issue generations in `[release.specs.issues]` in `plumb.toml`.
 `plumb specs pull` verifies and caches the declared baseline, overlays, and
-optional Issue generation. Guard reuses a complete verified cache offline and
-stages the specs for Simplex. Use `plumb specs pull --refresh` to observe newer
+in-flight Issue generations in numeric ascending order, refusing cross-issue
+same-path conflicts. Guard reuses a complete verified cache offline and stages
+the specs for Simplex. Use `plumb specs pull --refresh` to observe newer
 overlays or a newer floating baseline.
 
 Check the consumers of a proposed Lemma version by supplying their repositories.

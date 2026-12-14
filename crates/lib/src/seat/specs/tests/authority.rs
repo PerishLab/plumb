@@ -44,17 +44,28 @@ fn query() {
     let absent = "[identity]\nns = \"simplex\"\n[release]\nauthority = \"https://releases.simplex.perish.uk\"\n";
     assert!(declare(absent).expect("absent").is_none());
 
-    let generation = "a".repeat(64);
+    let first = "a".repeat(64);
+    let second = "b".repeat(64);
+    let third = "c".repeat(64);
     let pinned = format!(
-        "[identity]\nns = \"simplex\"\n[release]\nauthority = \"https://releases.simplex.perish.uk\"\n[release.specs]\nversion = \"v1.2.3\"\nissue = 42\ngeneration = \"{generation}\"\n"
+        "[identity]\nns = \"simplex\"\n[release]\nauthority = \"https://releases.simplex.perish.uk\"\n[release.specs]\nversion = \"v1.2.3\"\n[release.specs.issues]\n100 = \"{third}\"\n9 = \"{first}\"\n42 = \"{second}\"\n"
     );
     let target = declare(&pinned).expect("pinned").expect("some");
     assert_eq!(target.origin, "https://specs.simplex.perish.uk");
     let query = target.query(&|_| Ok(None)).expect("explicit");
     assert_eq!(query.version, "v1.2.3");
-    let issue = query.issue.as_ref().expect("issue");
-    assert_eq!(issue.number, 42);
-    assert_eq!(issue.generation, generation);
+    assert_eq!(
+        query
+            .issues
+            .iter()
+            .map(|issue| (issue.number, issue.generation.as_str()))
+            .collect::<Vec<_>>(),
+        vec![
+            (9, first.as_str()),
+            (42, second.as_str()),
+            (100, third.as_str()),
+        ]
+    );
 
     let floating = "[identity]\nns = \"simplex\"\n[release]\nauthority = \"https://releases.simplex.perish.uk\"\n[release.specs]\n";
     let target = declare(floating).expect("floating").expect("some");
@@ -69,7 +80,7 @@ fn query() {
     };
     let resolved = target.query(&fetch).expect("stable");
     assert_eq!(resolved.version, "v0.2.0");
-    assert!(resolved.issue.is_none());
+    assert!(resolved.issues.is_empty());
 
     assert!(target.query(&|_| Ok(None)).is_err());
     assert!(
@@ -97,12 +108,16 @@ fn query() {
     );
     for bad in [
         "[identity]\nns = \"simplex\"\n[release.specs]\nissue = 7\n".to_string(),
-        format!("[identity]\nns = \"simplex\"\n[release.specs]\ngeneration = \"{generation}\"\n"),
+        format!("[identity]\nns = \"simplex\"\n[release.specs]\ngeneration = \"{first}\"\n"),
         format!(
-            "[identity]\nns = \"simplex\"\n[release.specs]\nissue = 0\ngeneration = \"{generation}\"\n"
+            "[identity]\nns = \"simplex\"\n[release.specs]\nissue = 7\ngeneration = \"{first}\"\n"
         ),
-        "[identity]\nns = \"simplex\"\n[release.specs]\nissue = 7\ngeneration = \"deadbeef\"\n"
-            .to_string(),
+        format!("[identity]\nns = \"simplex\"\n[release.specs.issues]\n0 = \"{first}\"\n"),
+        format!("[identity]\nns = \"simplex\"\n[release.specs.issues]\n01 = \"{first}\"\n"),
+        format!("[identity]\nns = \"simplex\"\n[release.specs.issues]\n\"+1\" = \"{first}\"\n"),
+        format!("[identity]\nns = \"simplex\"\n[release.specs.issues]\n\"-1\" = \"{first}\"\n"),
+        format!("[identity]\nns = \"simplex\"\n[release.specs.issues]\nabc = \"{first}\"\n"),
+        "[identity]\nns = \"simplex\"\n[release.specs.issues]\n7 = \"deadbeef\"\n".to_string(),
         "[identity]\nns = \"simplex\"\n[release.specs]\nversion = \"1.0.0\"\n".to_string(),
         "[identity]\nns = \"simplex\"\n[release.specs]\nversion = \"v1.0.0-rc.1\"\n".to_string(),
     ] {

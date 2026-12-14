@@ -7,9 +7,11 @@ Doctor or Guard finds a retired `[simplex.specs]` declaration in `plumb.toml`.
 ## Solution
 
 Move the external specs source and standing version into `[release.specs]`.
-Move the Issue and immutable generation together if the legacy declaration
-binds an Issue. If both tables are present, reconcile their values with the
-intended baseline and keep one `[release.specs]` table.
+Declare active Issue generations under `[release.specs.issues]` as
+`<issue> = "<generation>"` entries sorted numerically ascending; legacy scalar
+`issue` and `generation` fields in `[release.specs]` are refused. If both
+tables are present, reconcile their values with the intended baseline and keep
+one `[release.specs]` table.
 
 ## Evidence
 

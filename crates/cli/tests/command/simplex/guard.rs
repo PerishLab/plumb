@@ -82,7 +82,7 @@ fn specs(seat: &Seat<'_>, store: &Path) -> std::path::PathBuf {
     };
     let cache = store.join("cache/specs");
     Session::new(ORIGIN, &cache, &fetch)
-        .declared(&target, None, false)
+        .declared(&target, &[], false)
         .unwrap();
     cache.join("blob/v1/objects").join(&bundle.digest)
 }
