@@ -1,6 +1,9 @@
 mod material;
 mod metadata;
 
+#[cfg(test)]
+mod evidence;
+
 use super::{Fault, Read, Result, registry::Registry, wire::ARCHIVE};
 use material::Material;
 use std::sync::OnceLock;
