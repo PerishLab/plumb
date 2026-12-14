@@ -49,6 +49,12 @@ struct Shape {
     law: Law,
 }
 
+pub struct Input {
+    pub root: PathBuf,
+    pub locked: bool,
+    pub json: bool,
+}
+
 #[derive(Serialize)]
 struct Dependency {
     ecosystem: &'static str,
@@ -57,6 +63,7 @@ struct Dependency {
     pinned: bool,
     resolution: String,
     latest: Option<String>,
+    status: &'static str,
     seat: String,
 }
 
@@ -78,10 +85,19 @@ struct Summary {
 }
 
 #[locus::trace(with = crate::observation::view())]
-pub fn run(root: PathBuf, json: bool) -> i32 {
+pub fn run(input: Input) -> i32 {
+    let Input { root, locked, json } = input;
     let snapshot = plumb::snapshot::Snapshot::read(&root);
     let mut held = shape::capture(&root, &snapshot);
-    dependency::observe(&mut held.dependencies, &root, line(&root).as_deref());
+    let release = line(&root);
+    dependency::observe(
+        &mut held.dependencies,
+        dependency::Query {
+            root: &root,
+            line: release.as_deref(),
+            locked,
+        },
+    );
     let vocabulary = match &snapshot {
         Ok(snapshot) => plumb::vocabulary::observe(snapshot),
         Err(error) => Err(error.clone()),
@@ -237,6 +253,7 @@ impl Shape {
                     pinned: dependency.pinned,
                     resolution: dependency.resolution.clone(),
                     latest: dependency.latest.clone(),
+                    status: dependency::status(dependency),
                     seat: dependency.seat.clone(),
                 })
                 .collect(),

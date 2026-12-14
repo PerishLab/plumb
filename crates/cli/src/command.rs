@@ -54,7 +54,15 @@ pub(crate) fn execute(command: Command) -> i32 {
             }
         }
         Command::Lift { target, json } => packages::lift(PathBuf::from(target.root), json),
-        Command::Doctor { target, json } => doctor::run(PathBuf::from(target.root), json),
+        Command::Doctor {
+            target,
+            locked,
+            json,
+        } => doctor::run(doctor::Input {
+            root: PathBuf::from(target.root),
+            locked,
+            json,
+        }),
         Command::Land {
             target,
             base,

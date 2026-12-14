@@ -1,6 +1,7 @@
 use plumb_cli::{Dependency, Ecosystem, Verdict};
 use std::path::Path;
 
+mod locked;
 mod npm;
 mod topology;
 
