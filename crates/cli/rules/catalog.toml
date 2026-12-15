@@ -903,6 +903,24 @@ owner = "plumb"
 tags = ["document", "repository"]
 
 [[rule]]
+id = "document.charter-budget"
+summary = "The root charter fits its byte and line budgets"
+law = "AGENTS.md may use at most 8192 bytes and 100 lines. An oversized legacy charter receives a notice only within both ceilings recorded for its namespace."
+evidence = "Tracked charter bytes and lines, the common limits and any namespace ceilings."
+standing = "mechanized"
+owner = "plumb"
+tags = ["document", "repository"]
+
+[[rule]]
+id = "document.skill-budget"
+summary = "Repository skill entries and references fit their per-file budgets"
+law = "Tracked skills/**/SKILL.md files may use at most 4096 bytes each. Each skills/**/references/*.md or instances/**/references/*.md file may use at most 12288 bytes."
+evidence = "Tracked skill or reference path, byte count and applicable limit."
+standing = "mechanized"
+owner = "plumb"
+tags = ["document", "repository"]
+
+[[rule]]
 id = "document.unstructured-whitelist"
 summary = "Unstructured documents occupy their authorized paths"
 law = "Only the root charter, README, credits, expressly cited root design specification, expressly cited magic proof manuals, and expressly cited workshop device, instance, and skill manuals are admitted. ARCHITECTURE.md and CLAUDE.md are forbidden."

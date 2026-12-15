@@ -111,3 +111,24 @@ fn governed() {
         &[(SKELETON, WRONG), (WHITELIST, WRONG), (WHITELIST, WRONG)],
     );
 }
+
+#[test]
+fn budgets() {
+    let repo = Specimen::new();
+    let strict = strict();
+    repo.write("plumb.toml", "[identity]\nns = \"workshop\"\n");
+    let charter = CHARTER.replace("Source and help.", "See instances/ and skills/workshop/.");
+    repo.write("AGENTS.md", &charter);
+    for (path, limit) in [
+        ("skills/workshop/SKILL.md", 4096),
+        ("skills/workshop/references/bar.md", 12288),
+        ("instances/node/references/setup.md", 12288),
+    ] {
+        let body = "é".repeat(limit / 2);
+        repo.write(path, &body);
+        repo.expect(strict.path(), &[]);
+        repo.write(path, &(body + "x"));
+        repo.expect(strict.path(), &[("document.skill-budget", WRONG)]);
+        repo.write(path, "short");
+    }
+}

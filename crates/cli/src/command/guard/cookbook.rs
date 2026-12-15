@@ -6,6 +6,8 @@ const SOURCES: &[&str] = &[
     plumb::seat::resource!("cookbook/dispatch.chart-image-pull-secrets.txt"),
     plumb::seat::resource!("cookbook/dispatch.web-client-contract.txt"),
     plumb::seat::resource!("cookbook/document.charter-skeleton.txt"),
+    plumb::seat::resource!("cookbook/document.charter-budget.txt"),
+    plumb::seat::resource!("cookbook/document.skill-budget.txt"),
     plumb::seat::resource!("cookbook/document.unstructured-whitelist.txt"),
     plumb::seat::resource!("cookbook/document.bailiwick-indexed.txt"),
     plumb::seat::resource!("cookbook/env.toolchain-domain.txt"),

@@ -2,6 +2,40 @@
 rule = "document.charter-skeleton"
 enforcement = "strict"
 
+[charter_budget]
+rule = "document.charter-budget"
+enforcement = "strict"
+max_bytes = 8192
+max_lines = 100
+
+[charter_budget.ratchet]
+"bagua" = { bytes = 36080, lines = 140 }
+"codehull" = { bytes = 15826, lines = 106 }
+"concord" = { bytes = 29882, lines = 129 }
+"crest" = { bytes = 9516, lines = 74 }
+"dynet" = { bytes = 37851, lines = 180 }
+"ensign" = { bytes = 15845, lines = 82 }
+"fleet" = { bytes = 8986, lines = 53 }
+"foundry" = { bytes = 14544, lines = 96 }
+"hanlin" = { bytes = 41559, lines = 187 }
+"hardrig" = { bytes = 29326, lines = 328 }
+"ironbed" = { bytes = 8382, lines = 86 }
+"locus" = { bytes = 49231, lines = 214 }
+"manifests" = { bytes = 19290, lines = 87 }
+"noema" = { bytes = 11515, lines = 81 }
+"plectron" = { bytes = 29368, lines = 144 }
+"runseal" = { bytes = 27920, lines = 259 }
+"santi" = { bytes = 17214, lines = 106 }
+"seatrial" = { bytes = 8430, lines = 43 }
+"sidecar" = { bytes = 12437, lines = 91 }
+"wharf" = { bytes = 24701, lines = 139 }
+
+[skill_budget]
+rule = "document.skill-budget"
+enforcement = "strict"
+skill_max_bytes = 4096
+reference_max_bytes = 12288
+
 [whitelist]
 rule = "document.unstructured-whitelist"
 enforcement = "strict"

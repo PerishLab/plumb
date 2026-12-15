@@ -1,0 +1,13 @@
+# document.skill-budget
+
+## Trigger
+A tracked skills/**/SKILL.md exceeds 4096 bytes or a single Markdown file matching skills/**/references/*.md or instances/**/references/*.md exceeds 12288 bytes.
+
+## Solution
+Keep the entry focused on when to use the skill and the shortest working procedure. Link to authorized references for details. Remove duplication and split long references by task. Keep each file within its own limit and preserve the document whitelist. Depot product skills still require a single SKILL.md of at most 3072 bytes.
+
+## Evidence
+Stage each revised file. Run git cat-file -s :PATH with the reported repository path in place of PATH. Compare the byte count with the limit shown by plumb doctor --json.
+
+## EXIT
+Doctor reports no document.skill-budget finding and plumb guard accepts the staged files.
