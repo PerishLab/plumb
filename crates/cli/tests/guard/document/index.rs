@@ -16,6 +16,7 @@ fn index() {
         ("simplex", &[][..]),
         ("rogue", &[(INDEXED, WRONG)][..]),
         ("actions", &[(INDEXED, WRONG)][..]),
+        ("shumi", &[(INDEXED, WRONG)][..]),
     ] {
         repo.git(&[
             "remote",
@@ -27,7 +28,7 @@ fn index() {
         repo.expect(transitional.path(), wanted);
         repo.expect(strict.path(), wanted);
     }
-    for name in ["enigma", "shumi", "wangluo", "wenzi"] {
+    for name in ["enigma", "wangluo", "wenzi"] {
         repo.git(&[
             "remote",
             "set-url",

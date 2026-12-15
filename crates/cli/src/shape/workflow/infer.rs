@@ -1,14 +1,19 @@
 use super::Key;
 
-const SEATS: [&str; 7] = [
-    "app/",
-    "apps/",
-    "crates/",
-    "lib/",
-    "packages/",
-    "tests/",
-    "tools/",
-];
+const SEATS: [&str; 5] = ["app/", "crates/", "lib/", "packages/", "tools/"];
+
+fn seat(path: &str, simplex: bool) -> bool {
+    if !path.starts_with("apps/") && !path.starts_with("tests/") {
+        return SEATS.iter().any(|seat| path.starts_with(seat));
+    }
+    !simplex
+        || [
+            ".rs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".svelte", ".css",
+            ".scss",
+        ]
+        .iter()
+        .any(|suffix| path.ends_with(suffix))
+}
 
 pub fn governed(manifest: Option<&str>, paths: &[&str]) -> bool {
     if paths.contains(&"ectropy.toml") {
@@ -23,10 +28,11 @@ pub fn governed(manifest: Option<&str>, paths: &[&str]) -> bool {
     if doc.contains_key("ectropy") || doc.contains_key("runseal") {
         return true;
     }
+    let simplex = paths.contains(&"simplex.toml");
     if paths.iter().any(|path| {
         matches!(*path, "Cargo.toml" | "pnpm-lock.yaml" | "runseal.toml")
             || path.starts_with(".runseal/")
-            || SEATS.iter().any(|seat| path.starts_with(seat))
+            || seat(path, simplex)
     }) {
         return true;
     }
@@ -82,6 +88,43 @@ mod tests {
             Some("[identity]\nns='hardwear'\n"),
             &["plumb.toml", "README.md", "cad/frame.step", "docs/notes.md"]
         ));
+    }
+
+    #[test]
+    fn simplex() {
+        let manifest = Some("[identity]\nns='simplex'\n[release.simplex]\nbootstrap=true\n");
+        let paths = [
+            "plumb.toml",
+            "simplex.toml",
+            "AGENTS.md",
+            "apps/simplex/main.sx",
+            "lemmas/ir/simplex.toml",
+            "lemmas/ir/node.sx",
+        ];
+        assert!(!governed(manifest, &paths));
+        assert!(governed(Some("[ectropy]\n"), &paths));
+        assert!(!governed(manifest, &["simplex.toml", "tests/example.sx"]));
+        assert!(governed(manifest, &["apps/simplex/main.sx"]));
+    }
+
+    #[test]
+    fn mixed() {
+        for path in [
+            "Cargo.toml",
+            "crates/a/src/lib.rs",
+            "pnpm-lock.yaml",
+            "apps/web/src/main.ts",
+            "tests/check.mjs",
+            "tools/data.md",
+        ] {
+            assert!(
+                governed(
+                    Some("[identity]\nns='mixed'\n"),
+                    &["simplex.toml", "apps/simplex/main.sx", path]
+                ),
+                "{path}"
+            );
+        }
     }
 
     #[test]
