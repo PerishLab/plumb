@@ -5,7 +5,7 @@ pub use search::Search;
 use super::environment::Environment;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -13,6 +13,7 @@ pub struct Execution {
     pub environment: Environment,
     root: PathBuf,
     tools: BTreeMap<String, Tool>,
+    pinned: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -31,13 +32,31 @@ impl Tool {
 
 impl Execution {
     pub fn new(environment: Environment, programs: &[String], root: &Path) -> Result<Self, String> {
+        Self::pinned(environment, programs, root, &BTreeMap::new())
+    }
+
+    pub fn pinned(
+        environment: Environment,
+        programs: &[String],
+        root: &Path,
+        bindings: &BTreeMap<String, Tool>,
+    ) -> Result<Self, String> {
         let root = root
             .canonicalize()
             .map_err(|error| format!("cannot resolve execution root: {error}"))?;
         let mut tools = BTreeMap::new();
+        let mut pinned = BTreeSet::new();
         let search = environment.search(&root)?;
         for program in programs.iter().chain(environment.tools.values()) {
-            let tool = Tool::at(search.resolve(program)?)?;
+            let tool = if let Some(tool) = bindings.get(program) {
+                if !tool.path.is_absolute() || fingerprint(&tool.path)? != tool.digest {
+                    return Err(format!("invalid pinned tool {program}"));
+                }
+                pinned.insert(program.clone());
+                tool.clone()
+            } else {
+                Tool::at(search.resolve(program)?)?
+            };
             tools.insert(program.clone(), tool);
         }
         for (key, program) in &environment.tools {
@@ -52,6 +71,7 @@ impl Execution {
             environment,
             root,
             tools,
+            pinned,
         })
     }
 
@@ -105,8 +125,9 @@ impl Execution {
     pub fn verify(&self) -> Result<(), String> {
         let search = self.environment.search(&self.root)?;
         for (name, tool) in &self.tools {
-            let path = search.resolve(name)?;
-            if path != tool.path || fingerprint(&path)? != tool.digest {
+            if (!self.pinned.contains(name) && search.resolve(name)? != tool.path)
+                || fingerprint(&tool.path)? != tool.digest
+            {
                 return Err(format!("resolved tool {name} changed before execution"));
             }
         }

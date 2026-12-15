@@ -1,4 +1,4 @@
-use super::super::runtime::{Fault, changed};
+use super::super::runtime::{Controls, Fault, changed};
 pub(super) use super::super::world::Binding;
 use super::cargo::Lease;
 use super::tree::{self, Index};
@@ -18,7 +18,7 @@ pub(super) fn resolved(root: &Path) -> Result<Descriptor, Fault> {
 }
 
 #[locus::trace(with = crate::observation::view())]
-fn prepare(root: &Path, latest: bool) -> Result<Descriptor, Fault> {
+pub(super) fn prepare(root: &Path, latest: bool) -> Result<Descriptor, Fault> {
     let _held = crate::execution::signal::Hold::new()?;
     let mut span = crate::diagnostic::Span::new("guard.prove");
     let result = Proof { root, latest }.run();
@@ -54,14 +54,12 @@ impl From<Refusal> for Fault {
 
 impl Proof<'_> {
     fn run(&self) -> Result<Descriptor, Fault> {
-        let control = self
-            .latest
-            .then(crate::judge::depot::Control::snapshot)
-            .flatten();
+        let mut controls = Controls::capture(self.latest)?;
         let tree = plumb::guard::tree(self.root)?;
         crate::diagnostic::event("staged", || serde_json::json!({"tree":tree}));
         let seat = cargo::seat(self.root, &tree)?;
-        if let Some(proof) = self.local(&tree, seat.as_deref())? {
+        if let Some(proof) = self.local(&tree, seat.as_deref(), &mut controls)? {
+            controls.verify(None)?;
             return Ok(proof);
         }
         let lease = seat.is_some().then(|| Lease::new(self.root)).transpose()?;
@@ -70,7 +68,7 @@ impl Proof<'_> {
             tree: &tree,
             seat: seat.as_deref(),
             lease: lease.as_ref(),
-            control: control.as_ref(),
+            controls,
             restarted: false,
         };
         let change = match attempt.run() {
@@ -88,18 +86,33 @@ impl Proof<'_> {
         })
     }
 
-    fn local(&self, tree: &str, seat: Option<&Path>) -> Result<Option<Descriptor>, String> {
+    fn local(
+        &self,
+        tree: &str,
+        seat: Option<&Path>,
+        controls: &mut Controls,
+    ) -> Result<Option<Descriptor>, String> {
         if self.latest || plumb::guard::staged(self.root, tree).is_err() {
             return Ok(None);
         }
         let index = crate::diagnostic::measure("source.prepare", || Index::new(self.root, tree))?;
-        let prepared = self.prepare(&index, seat)?;
+        let prepared = self.prepare(&index, seat, controls)?;
         Ok(self.reuse(&prepared, tree))
     }
 
-    fn prepare(&self, index: &Index, seat: Option<&Path>) -> Result<Prepared, String> {
+    fn prepare(
+        &self,
+        index: &Index,
+        seat: Option<&Path>,
+        controls: &mut Controls,
+    ) -> Result<Prepared, String> {
         let prepared = crate::diagnostic::measure("guard.prepare", || {
-            Prepared::new(self.root, index, Selection::guard(self.latest), seat)
+            Prepared::controlled(
+                (self.root, index),
+                Selection::guard(self.latest),
+                seat,
+                controls,
+            )
         })?;
         record(&prepared);
         Ok(prepared)
@@ -117,39 +130,43 @@ struct Attempt<'a> {
     tree: &'a str,
     seat: Option<&'a Path>,
     lease: Option<&'a Lease>,
-    control: Option<&'a crate::judge::depot::Control>,
+    controls: Controls,
     restarted: bool,
 }
 
 impl Attempt<'_> {
-    fn run(&self) -> Result<Descriptor, Refusal> {
+    fn run(&mut self) -> Result<Descriptor, Refusal> {
         let root = self.proof.root;
         let tree = self.tree;
         let index = crate::diagnostic::measure("source.prepare", || Index::new(root, tree))?;
-        let prepared = self.proof.prepare(&index, self.seat)?;
-        if let Some(proof) = prepared.reused(root, tree) {
-            if let Some(change) = changed(&index.root, prepared.channels.as_ref())? {
-                return Err(Refusal::Rollover(change));
-            }
-            crate::diagnostic::event("guard.reused", || serde_json::json!({"proof":proof}));
-            return Ok(proof);
-        }
-        let failure = self.verify(&index, &prepared)?;
-        if let Some(change) = changed(&index.root, prepared.channels.as_ref())? {
-            return Err(Refusal::Rollover(change));
-        }
-        if let Some(error) = failure {
+        let prepared = self.proof.prepare(&index, self.seat, &mut self.controls)?;
+        let reused = prepared.reused(root, tree);
+        let result = if reused.is_some() {
+            Ok(None)
+        } else {
+            self.verify(&index, &prepared)
+        };
+        let doctor = matches!(result, Ok(Some(_))).then(|| {
             let execution = prepared
                 .checks
                 .iter()
                 .find(|check| check.proof.name == "guard/plumb")
                 .and_then(|check| check.execution.as_deref());
-            if let Some(message) = self
-                .control
-                .and_then(|held| held.rolled(&index.root, execution))
-            {
-                return Err(Refusal::Control(message));
-            }
+            (index.root.as_path(), execution)
+        });
+        self.controls.verify(doctor).map_err(|fault| match fault {
+            Fault::Control(message) => Refusal::Control(message),
+            Fault::Other(message) => Refusal::Check(message),
+        })?;
+        let failure = result?;
+        if let Some(change) = changed(&index.root, prepared.channels.as_ref())? {
+            return Err(Refusal::Rollover(change));
+        }
+        if let Some(proof) = reused {
+            crate::diagnostic::event("guard.reused", || serde_json::json!({"proof":proof}));
+            return Ok(proof);
+        }
+        if let Some(error) = failure {
             return Err(Refusal::Check(error));
         }
         tree::unchanged(&index)?;

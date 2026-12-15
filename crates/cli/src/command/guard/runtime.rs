@@ -7,6 +7,28 @@ const STRENGTH: &str = "PLUMB_GUARD_STRENGTH";
 const BOUNDARY: &str = "PLUMB_GUARD_BOUNDARY";
 pub(super) const ROLLOVER: &str = "guard.control.rollover";
 
+pub(super) use super::workflow::control::Controls;
+
+impl Controls {
+    pub(super) fn verify(
+        &self,
+        failed_doctor: Option<(&Path, Option<&plumb::config::Execution>)>,
+    ) -> Result<(), Fault> {
+        for channel in &self.channels {
+            if let Some(change) = channel.rolled()? {
+                if channel.tool() == "plumb"
+                    && let Some((root, execution)) = failed_doctor
+                    && crate::judge::depot::isolated(root, execution) != Some(true)
+                {
+                    continue;
+                }
+                return Err(Fault::Control(format!("{ROLLOVER}: {change}")));
+            }
+        }
+        Ok(())
+    }
+}
+
 pub(super) struct Selection;
 
 #[derive(Debug, Eq, PartialEq)]
@@ -128,16 +150,22 @@ impl Selection {
                 }
                 0
             }
-            Err(Fault::Control(error)) => Refusal {
-                schema: SCHEMA,
-                root,
-                ok: false,
-                code: Some(ROLLOVER),
-                message: &error,
-            }
-            .emit(json),
+            Err(Fault::Control(error)) => Fault::rollover(root, &error, json),
             Err(Fault::Other(error)) => refused(root, &error, json),
         }
+    }
+}
+
+impl Fault {
+    pub(super) fn rollover(root: &Path, message: &str, json: bool) -> i32 {
+        Refusal {
+            schema: SCHEMA,
+            root,
+            ok: false,
+            code: Some(ROLLOVER),
+            message,
+        }
+        .emit(json)
     }
 }
 
@@ -230,7 +258,7 @@ impl Head {
     }
 }
 
-fn value(name: &str) -> Result<Option<String>, String> {
+pub(super) fn value(name: &str) -> Result<Option<String>, String> {
     std::env::var_os(name)
         .map(|value| {
             value

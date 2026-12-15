@@ -191,9 +191,9 @@ mod tests {
         let lease = super::super::cargo::Lease::new(root.path()).unwrap();
         let environment = managed(environment, &lease.root).unwrap();
         assert_eq!(environment.get("CARGO_TARGET_DIR"), lease.root.to_str());
-        let execution =
-            super::super::world::execution("guard/web", environment, root.path(), &programs)
-                .unwrap();
+        let execution = super::super::super::runtime::Controls::default()
+            .execution("guard/web", environment, root.path(), &programs)
+            .unwrap();
         std::fs::write(
             root.path().join("package.json"),
             r#"{"private":true,"scripts":{"probe":"node probe.cjs"}}"#,

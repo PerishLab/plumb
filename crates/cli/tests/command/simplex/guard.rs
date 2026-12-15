@@ -174,3 +174,6 @@ fn guard() {
     assert!(!bad.status.success());
     assert!(String::from_utf8_lossy(&bad.stderr).contains("spec digest mismatch"));
 }
+
+#[path = "control.rs"]
+mod control;

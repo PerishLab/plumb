@@ -1,5 +1,6 @@
 use super::finding::{Finding, Seed};
 use crate::catalog::rules::config::PLUMB_CURRENT;
+use plumb::seat::release::{Authority, Stable};
 use std::process::Command;
 
 const MARK: &str = "PLUMB_DEPOT_MARK";
@@ -39,7 +40,7 @@ pub fn mark() -> Vec<Finding> {
     }
 }
 
-fn valid(value: &str) -> bool {
+pub(crate) fn valid(value: &str) -> bool {
     value.len() == 64
         && value
             .bytes()
@@ -93,55 +94,98 @@ pub fn runtime() -> Vec<Finding> {
 }
 
 pub(crate) struct Control {
-    running: String,
-    releases: String,
+    authority: Authority,
+    pointer: Stable,
+}
+
+pub(crate) fn stable() -> Result<bool, String> {
+    let Some(path) = managed() else {
+        return Ok(false);
+    };
+    let state = std::fs::read_to_string(&path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    Ok(state.lines().any(|line| line.trim() == "channel=stable"))
 }
 
 impl Control {
-    pub(crate) fn snapshot() -> Option<Self> {
-        let ledger = managed()?;
-        let running = plumb::version!("PLUMB");
-        let state = std::fs::read_to_string(&ledger).ok()?;
-        let field = |name: &str| {
-            state
-                .lines()
-                .find_map(|line| line.split_once('=').filter(|(key, _)| *key == name))
-                .map(|(_, value)| value.trim())
+    pub(crate) fn snapshot(tool: &str, base: Option<&str>) -> Result<Self, String> {
+        let authority = match base {
+            Some(base) => Authority::at(&format!("{}/{tool}", base.trim_end_matches('/'))),
+            None if tool == "plumb" => Authority::at(&authority()),
+            None => Authority::product(tool),
         };
-        if field("channel") != Some("stable") || field("version") != Some(running) {
-            return None;
-        }
-        let releases = authority();
-        let started = latest(&releases).ok()?;
-        matched(running, &started).then(|| Self {
-            running: running.to_string(),
-            releases,
-        })
+        let pointer = Self::read(tool, &authority)?;
+        Ok(Self { authority, pointer })
     }
 
-    pub(crate) fn rolled(
-        &self,
-        root: &std::path::Path,
-        execution: Option<&plumb::config::Execution>,
-    ) -> Option<String> {
-        let current = latest(&self.releases).ok()?;
-        if current == self.running {
-            return None;
-        }
-        let mut command = match execution {
-            Some(execution) => execution.command("plumb").ok()?,
-            None => Command::new(plumb::config::binary()?),
-        };
-        command.current_dir(root).args(["doctor", ".", "--json"]);
-        let output = command.output().ok()?;
-        let report: serde_json::Value = serde_json::from_slice(&output.stdout).ok()?;
-        pure(&report).then(|| {
-            format!(
-                "guard.control.rollover: running Plumb {} rolled over to stable {current} during Guard",
-                self.running
-            )
-        })
+    fn read(tool: &str, authority: &Authority) -> Result<Stable, String> {
+        let url = authority.pointer("stable");
+        let bytes =
+            Self::fetch(&url).map_err(|error| format!("{tool} stable at {url}: {error}"))?;
+        Stable::parse(tool, &bytes)
+            .map_err(|error| format!("invalid {tool} stable at {url}: {error}"))
     }
+
+    pub(crate) fn fetch(url: &str) -> Result<Vec<u8>, String> {
+        let fetch = if url.starts_with("http://127.0.0.1:") || url.starts_with("http://[::1]:") {
+            plumb::bucket::fetch
+        } else {
+            plumb::bucket::secure
+        };
+        fetch(url)?.ok_or_else(|| format!("missing object at {url}"))
+    }
+
+    pub(crate) fn tool(&self) -> &str {
+        self.pointer.product()
+    }
+
+    pub(crate) fn version(&self) -> &str {
+        self.pointer.version()
+    }
+
+    pub(crate) fn url(&self) -> String {
+        self.authority.seal("stable", self.version())
+    }
+
+    pub(crate) fn seal(&self) -> Result<Vec<u8>, String> {
+        let bytes = Self::fetch(&self.url())?;
+        self.pointer.verify(&bytes)?;
+        Ok(bytes)
+    }
+
+    pub(crate) fn rolled(&self) -> Result<Option<String>, String> {
+        let current = Self::read(self.tool(), &self.authority)?;
+        let version = current.version();
+        if !matched(self.version(), version) {
+            return Ok(Some(format!(
+                "{} {} -> {version}",
+                self.tool(),
+                self.version()
+            )));
+        }
+        if current != self.pointer {
+            return Err(format!(
+                "{} stable identity changed at {}",
+                self.tool(),
+                self.authority.pointer("stable")
+            ));
+        }
+        Ok(None)
+    }
+}
+
+pub(crate) fn isolated(
+    root: &std::path::Path,
+    execution: Option<&plumb::config::Execution>,
+) -> Option<bool> {
+    let mut command = match execution {
+        Some(execution) => execution.command("plumb").ok()?,
+        None => Command::new(plumb::config::binary()?),
+    };
+    command.current_dir(root).args(["doctor", ".", "--json"]);
+    let output = command.output().ok()?;
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).ok()?;
+    Some(pure(&report))
 }
 
 pub(crate) fn matched(running: &str, latest: &str) -> bool {
