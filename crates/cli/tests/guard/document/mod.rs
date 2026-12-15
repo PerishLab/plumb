@@ -5,6 +5,8 @@ use std::process::Command;
 
 const ATOM: &str = "rules/atoms/document.toml";
 const SKELETON: &str = "document.charter-skeleton";
+const LIMIT: &str = "document.charter-budget";
+const SKILL: &str = "document.skill-budget";
 const WHITELIST: &str = "document.unstructured-whitelist";
 const INDEXED: &str = "document.bailiwick-indexed";
 const WRONG: &str = "out of true";
@@ -35,7 +37,7 @@ impl Repository {
         self.git(&["add", name]);
     }
 
-    fn findings(&self, home: &Path) -> Vec<(String, String)> {
+    fn report(&self, home: &Path) -> (bool, Value) {
         let output = plumb()
             .args(["doctor", "--json"])
             .arg(self.0.path())
@@ -44,6 +46,11 @@ impl Repository {
             .unwrap();
         let report: Value = serde_json::from_slice(&output.stdout)
             .unwrap_or_else(|error| panic!("{error}: {}", String::from_utf8_lossy(&output.stderr)));
+        (output.status.success(), report)
+    }
+
+    fn findings(&self, home: &Path) -> Vec<(String, String)> {
+        let (_, report) = self.report(home);
         report["findings"]
             .as_array()
             .unwrap()
@@ -89,6 +96,7 @@ retired = ["actions"]
     overlay(&[(ATOM, policy)])
 }
 
+mod budget;
 mod index;
 
 #[test]
@@ -219,7 +227,7 @@ fn stray() {
 
 #[test]
 fn cookbook() {
-    for rule in [SKELETON, WHITELIST, INDEXED] {
+    for rule in [SKELETON, LIMIT, SKILL, WHITELIST, INDEXED] {
         let output = plumb().args(["cookbook", rule]).output().unwrap();
         assert!(output.status.success());
         assert!(String::from_utf8(output.stdout).unwrap().contains(rule));

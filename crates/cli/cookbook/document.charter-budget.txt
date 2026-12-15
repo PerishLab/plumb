@@ -1,0 +1,13 @@
+# document.charter-budget
+
+## Trigger
+The tracked root AGENTS.md exceeds 8192 bytes or 100 lines. A listed legacy repository receives a notice only while both measurements stay within its recorded ceilings. Crossing either ceiling blocks delivery.
+
+## Solution
+Keep the title and all seven sections. Give each repository constraint one line. Remove repeated command syntax and implementation details. Point to --help for usage and the relevant Cookbook code for recovery. Preserve authority references. Reduce both measurements to the common limits. A repository cannot change them in plumb.toml.
+
+## Evidence
+After staging, run git show :AGENTS.md | wc -c and git show :AGENTS.md | awk 'END {print NR}'. Count the final line even when it lacks a trailing newline. Compare both counts with the limits and any legacy ceilings in plumb doctor --json.
+
+## EXIT
+Doctor reports no document.charter-budget finding and plumb guard accepts the staged charter.

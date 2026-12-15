@@ -1,3 +1,4 @@
+mod budget;
 mod charter;
 mod index;
 
@@ -21,6 +22,10 @@ enum Mode {
 #[derive(Deserialize)]
 struct Policy {
     charter: Setting,
+    #[serde(default, rename = "charter_budget")]
+    limits: budget::Charter,
+    #[serde(default, rename = "skill_budget")]
+    skill: budget::Skill,
     whitelist: Setting,
     index: index::Index,
 }
@@ -65,8 +70,12 @@ impl<'a> Tree<'a> {
     }
 
     fn judge(&self, policy: &Policy) -> Found {
-        let charter = self.charter.and_then(text).map(charter::Charter::read);
+        let body = self.charter.and_then(text);
+        let charter = body.map(charter::Charter::read);
         let mut found = self.skeleton(charter.as_ref(), policy.charter.enforcement);
+        if let Some(body) = body {
+            found.extend(policy.limits.judge(body, self.namespace.as_deref()));
+        }
         for entry in self
             .snapshot
             .entries()
@@ -74,6 +83,7 @@ impl<'a> Tree<'a> {
             .filter(|entry| markdown(entry.path()))
         {
             found.extend(self.document(entry, charter.as_ref(), policy.whitelist.enforcement));
+            found.extend(policy.skill.judge(entry));
         }
         found.extend(
             policy
