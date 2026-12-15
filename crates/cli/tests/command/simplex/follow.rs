@@ -13,7 +13,7 @@ case "$1" in
     test "$3" = '--verify'
     test ! -e "$2/break.sx"
     case "$2" in
-      lemmas/left) expected=0.1.2 ;;
+      lemmas/left|lemmas/fork|lemmas/side|lemmas/join) expected=0.1.2 ;;
       *) expected=0.1.11 ;;
     esac
     grep -q "$expected" "$2/simplex.toml"
@@ -104,8 +104,9 @@ impl Seat<'_> {
         assert_eq!(
             output.status.success(),
             okay,
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stderr),
+            String::from_utf8_lossy(&output.stdout)
         );
         serde_json::from_slice(&output.stdout).unwrap()
     }
@@ -161,15 +162,67 @@ fn consumers() {
     assert_eq!(broken["results"][1]["consumer"]["name"], "right");
     assert_eq!(broken["results"][1]["consumer"]["version"], "0.1.0");
     assert_eq!(broken["results"][1]["ok"], false);
+    std::fs::remove_file(right.join("lemmas/right/break.sx")).unwrap();
+    seat.git(&["add", "-u", "lemmas/right/break.sx"]);
 
+    parcel(&home, "top", "0.1.0", &[("right", "0.1.0")]);
+    parcel(&home, "end", "0.1.0", &[("top", "0.1.0")]);
     let end = scratch.path().join("end");
     Seat(&end).checkout("end", &[("top", "0.1.0")]);
-    let excess = Seat(&end).follow(&home, &[&top, &left, &right], false);
-    assert!(
-        excess["error"]
-            .as_str()
-            .unwrap()
-            .contains("perish/end/0.1.0/stable")
+    let tip = scratch.path().join("tip");
+    Seat(&tip).checkout("tip", &[("end", "0.1.0")]);
+    let deep = Seat(&tip).follow(&home, &[&end, &top, &left, &right], true);
+    let results = deep["results"].as_array().unwrap();
+    assert_eq!(results.len(), 5);
+    for (index, name) in ["left", "right", "top", "end", "tip"]
+        .into_iter()
+        .enumerate()
+    {
+        assert_eq!(results[index]["consumer"]["name"], name);
+        assert_eq!(results[index]["depth"], index + 1);
+    }
+
+    let fork = scratch.path().join("fork");
+    let side = scratch.path().join("side");
+    let join = scratch.path().join("join");
+    Seat(&fork).checkout("fork", &[("base", "0.1.0")]);
+    Seat(&side).checkout("side", &[("base", "0.1.0")]);
+    Seat(&join).checkout("join", &[("fork", "0.1.0"), ("side", "0.1.0")]);
+    parcel(&home, "fork", "0.1.0", &[("base", "0.1.0")]);
+    parcel(&home, "side", "0.1.0", &[("base", "0.1.0")]);
+    let diamond = Seat(&join).follow(&home, &[&fork, &side], true);
+    let results = diamond["results"].as_array().unwrap();
+    assert_eq!(results.len(), 3);
+    assert_eq!(results[0]["consumer"]["name"], "fork");
+    assert_eq!(results[0]["depth"], 1);
+    assert_eq!(results[1]["consumer"]["name"], "side");
+    assert_eq!(results[1]["depth"], 1);
+    assert_eq!(results[2]["consumer"]["name"], "join");
+    assert_eq!(results[2]["depth"], 2);
+
+    let crowd = scratch.path().join("crowd");
+    let names: Vec<_> = (0..256).map(|index| format!("n{index}")).collect();
+    std::fs::create_dir_all(&crowd).unwrap();
+    let seat = Seat(&crowd);
+    seat.git(&["init", "-q", "-b", "main"]);
+    let listed = names
+        .iter()
+        .map(|name| format!("'{name}'"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    seat.write(
+        "simplex.toml",
+        &format!("schema = 'simplex.workspace/v1'\nlemmas = [{listed}]\n"),
     );
-    assert!(excess["error"].as_str().unwrap().contains("depth 4"));
+    for name in &names {
+        let mut source = manifest("").replace("parcel", name);
+        source.push_str(
+            "\n[dependencies]\nbase = { scope = 'perish', name = 'base', version = '0.1.0', channel = 'stable' }\n",
+        );
+        seat.write(&format!("lemmas/{name}/simplex.toml"), &source);
+    }
+    seat.git(&["add", "."]);
+    let excess = seat.follow(&home, &[], false);
+    let error = excess["error"].as_str().unwrap();
+    assert!(error.contains("node limit 256"), "{error}");
 }

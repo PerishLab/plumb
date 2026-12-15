@@ -12,6 +12,9 @@ pub(super) fn select(
     let mut initial = Selection::new();
     for root in roots {
         graph::admit(&mut initial, root)?;
+        if initial.len() > graph::NODES {
+            return Err(limit(root));
+        }
     }
     let mut selected = initial.clone();
     let mut seen = BTreeSet::new();
@@ -63,38 +66,39 @@ impl Pass {
             {
                 entry.insert(acquire(&chosen)?);
             }
-            self.visit(key, &parcels[&chosen].seal);
+            self.visit(key, &parcels[&chosen].seal)?;
         }
         Ok(())
     }
 
-    fn visit(&mut self, key: Key, seal: &Seal) {
+    fn visit(&mut self, key: Key, seal: &Seal) -> Result<(), String> {
         let mut direct = BTreeSet::new();
         for dependency in &seal.dependencies {
             let coordinate = &dependency.coordinate;
-            let key = coordinate.key();
-            if let Err(error) = graph::admit(&mut self.coordinates, coordinate) {
-                self.conflicts.entry(key.clone()).or_insert(error);
+            let nested = coordinate.key();
+            if !self.coordinates.contains_key(&nested) && self.coordinates.len() >= graph::NODES {
+                return Err(limit(coordinate));
             }
-            direct.insert(key.clone());
-            self.pending.push_back(key);
+            if let Err(error) = graph::admit(&mut self.coordinates, coordinate) {
+                self.conflicts.entry(nested.clone()).or_insert(error);
+            }
+            direct.insert(nested.clone());
+            self.pending.push_back(nested);
         }
         self.edges.insert(key, direct);
+        Ok(())
     }
 
     fn finish(self, mut parcels: BTreeMap<Coordinate, Parcel>) -> Result<Vec<Seal>, String> {
         if let Some(error) = self.conflicts.into_values().next() {
             return Err(error);
         }
-        for (key, depth) in graph::order(&self.edges)? {
-            if depth >= graph::DEPTH {
-                return Err(format!(
-                    "Simplex world exceeds dependency depth {} at {}",
-                    graph::DEPTH,
-                    self.coordinates[&key].display()
-                ));
-            }
+        if self.coordinates.len() > graph::NODES
+            && let Some(coordinate) = self.coordinates.values().nth(graph::NODES)
+        {
+            return Err(limit(coordinate));
         }
+        graph::order(&self.edges)?;
         verify(&self.coordinates, &parcels)?;
         self.coordinates
             .values()
@@ -129,4 +133,12 @@ fn verify(selected: &Selection, parcels: &BTreeMap<Coordinate, Parcel>) -> Resul
         }
     }
     Ok(())
+}
+
+fn limit(coordinate: &Coordinate) -> String {
+    format!(
+        "Simplex world exceeds dependency node limit {} at {}",
+        graph::NODES,
+        coordinate.display()
+    )
 }
