@@ -1,3 +1,4 @@
+pub(super) mod control;
 #[cfg(test)]
 mod multi;
 mod release;

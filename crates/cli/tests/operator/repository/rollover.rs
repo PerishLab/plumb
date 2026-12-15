@@ -1,3 +1,5 @@
+#[path = "../../guard/protection/wharf.rs"]
+mod wharf;
 use super::{
     cargo::{Fixture, report},
     support,
@@ -33,7 +35,7 @@ done
 grep -q 'version = "0.2.0"' Cargo.lock
 "#,
     );
-    support::executable(&tools.join("ectropy"), "#!/bin/sh\necho clean\n");
+    let server = wharf::Wharf::serve(&[("ectropy", b"#!/bin/sh\necho clean\n")], |_, _| {});
     let config = fixture.root.path().join("plumb.toml");
     let text = std::fs::read_to_string(&config).unwrap();
     std::fs::write(
@@ -44,7 +46,21 @@ grep -q 'version = "0.2.0"' Cargo.lock
     fixture.git(&["add", "plumb.toml"]);
     fixture.git(&["commit", "-qm", "guard actions"]);
     let before = fixture.lock();
-    let output = fixture.plumb("guard");
+    let home = support::home();
+    let mut paths = vec![tools.to_path_buf()];
+    paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
+    let output = support::plumb()
+        .args(["guard", ".", "--json"])
+        .current_dir(fixture.root.path())
+        .env("PLUMB_HOME", home.path())
+        .env("PLUMB_GUARD_CACHE_RESERVE", "0")
+        .env("CARGO_TARGET_DIR", fixture.root.path().join("unowned"))
+        .env("PLUMB_GUARD_STRENGTH", "full")
+        .env("PLUMB_GUARD_BOUNDARY", "head")
+        .env("PLUMB_CONTROL_AUTHORITY", &server.base)
+        .env("PATH", std::env::join_paths(paths).unwrap())
+        .output()
+        .unwrap();
     assert_eq!(fixture.lock(), before);
     assert_eq!(fixture.git(&["status", "--porcelain"]), "");
     let log = String::from_utf8_lossy(&output.stderr);

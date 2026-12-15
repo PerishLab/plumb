@@ -191,7 +191,7 @@ impl Staged<'_> {
             finding.render(json);
             return 1;
         }
-        match action::prove(self.0) {
+        match action::prepare(self.0, false) {
             Ok(proof) => {
                 if json {
                     println!(
@@ -217,7 +217,10 @@ impl Staged<'_> {
                 }
                 0
             }
-            Err(error) => {
+            Err(super::runtime::Fault::Control(error)) => {
+                super::runtime::Fault::rollover(self.0, &error, json)
+            }
+            Err(super::runtime::Fault::Other(error)) => {
                 eprintln!("plumb guard: {error}");
                 1
             }

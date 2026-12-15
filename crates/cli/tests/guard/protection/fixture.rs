@@ -1,3 +1,5 @@
+#[path = "wharf.rs"]
+mod wharf;
 use serde_json::Value;
 use sha2::Digest;
 use std::process::{Command, Output};
@@ -103,7 +105,10 @@ impl Fixture {
     }
 
     pub(super) fn head(&self) -> Output {
+        let body = std::fs::read(self.tools.path().join("ectropy")).unwrap();
+        let server = wharf::Wharf::serve(&[("ectropy", &body)], |_, _| {});
         self.command()
+            .env("PLUMB_CONTROL_AUTHORITY", &server.base)
             .env("PLUMB_GUARD_STRENGTH", "full")
             .env("PLUMB_GUARD_BOUNDARY", "head")
             .output()

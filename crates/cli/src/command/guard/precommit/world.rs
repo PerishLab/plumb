@@ -1,5 +1,5 @@
 use super::super::workflow::{simplex, tree::Tree};
-pub(super) use super::super::world::{digest, execution};
+pub(super) use super::super::world::digest;
 use super::{Selection, action::Binding, environment, tree::Index};
 use crate::command::cache::transport::Carrier;
 use std::collections::BTreeMap;
@@ -32,6 +32,15 @@ impl Prepared {
         selection: Selection,
         seat: Option<&Path>,
     ) -> Result<Self, String> {
+        Self::controlled((root, index), selection, seat, &mut Default::default())
+    }
+
+    pub(super) fn controlled(
+        (root, index): (&Path, &Index),
+        selection: Selection,
+        seat: Option<&Path>,
+        controls: &mut super::super::runtime::Controls,
+    ) -> Result<Self, String> {
         let rules = plumb::depot::rules()?;
         let depot = rules.mark().to_string();
         let (locked, observed, channels) = packages(index, selection)?;
@@ -43,6 +52,21 @@ impl Prepared {
         let topology = crate::shape::topology::world(&index.root, manifest.as_deref())?;
         index.settle()?;
         let prepared = selection.checks(&captured, &product)?;
+        if captured.has("simplex.toml") {
+            controls.require("simplex")?;
+        }
+        if manifest
+            .as_deref()
+            .and_then(|text| text.parse::<toml::Table>().ok())
+            .is_some_and(|doc| doc.contains_key("ectropy"))
+        {
+            controls.require("ectropy")?;
+        }
+        for check in &prepared {
+            if let Some(name) = check.name.strip_prefix("guard/") {
+                controls.require(name)?;
+            }
+        }
         let protection = crate::execution::lock::Protection::read(
             &index.root,
             !matches!(selection, Selection::Compiler),
@@ -102,7 +126,7 @@ impl Prepared {
             if let Some(seat) = seat {
                 env = super::environment::managed(env, seat)?;
             }
-            let mut execution = super::world::execution(&item.name, env, &index.root, &programs)?;
+            let mut execution = controls.execution(&item.name, env, &index.root, &programs)?;
             let mut specs = None;
             let input = match (item.name.as_str(), &protection) {
                 ("guard/simplex", _) => {

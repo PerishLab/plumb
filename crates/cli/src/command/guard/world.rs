@@ -67,33 +67,41 @@ fn tools(name: &str) -> &'static [&'static str] {
     }
 }
 
-pub(super) fn execution(
-    name: &str,
-    mut environment: plumb::config::Environment,
-    root: &std::path::Path,
-    selected: &[String],
-) -> Result<plumb::config::Execution, String> {
-    let mut programs = tools(name)
-        .iter()
-        .map(|name| name.to_string())
-        .collect::<Vec<_>>();
-    programs.extend(selected.iter().cloned());
-    let cargo = programs.iter().any(|program| program == "cargo");
-    if cargo {
-        crate::execution::cargo::msvc::environment(&mut environment)?;
-        programs.extend(
-            crate::execution::cargo::msvc::programs()
-                .iter()
-                .map(|program| (*program).to_string()),
-        );
+impl super::runtime::Controls {
+    pub(super) fn execution(
+        &mut self,
+        name: &str,
+        mut environment: plumb::config::Environment,
+        root: &std::path::Path,
+        selected: &[String],
+    ) -> Result<plumb::config::Execution, String> {
+        let mut programs = tools(name)
+            .iter()
+            .map(|name| name.to_string())
+            .collect::<Vec<_>>();
+        programs.extend(selected.iter().cloned());
+        let cargo = programs.iter().any(|program| program == "cargo");
+        if cargo {
+            crate::execution::cargo::msvc::environment(&mut environment)?;
+            programs.extend(
+                crate::execution::cargo::msvc::programs()
+                    .iter()
+                    .map(|program| (*program).to_string()),
+            );
+        }
+        programs.sort();
+        programs.dedup();
+        let execution = plumb::config::Execution::pinned(
+            environment,
+            &programs,
+            root,
+            self.bindings(&programs)?,
+        )?;
+        if cargo {
+            crate::execution::cargo::msvc::tools(&execution)?;
+        }
+        Ok(execution)
     }
-    programs.sort();
-    programs.dedup();
-    let execution = plumb::config::Execution::new(environment, &programs, root)?;
-    if cargo {
-        crate::execution::cargo::msvc::tools(&execution)?;
-    }
-    Ok(execution)
 }
 
 fn version(tool: &str, execution: Option<&plumb::config::Execution>) -> Result<String, String> {
