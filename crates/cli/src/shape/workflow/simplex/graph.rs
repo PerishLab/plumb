@@ -2,7 +2,7 @@ use crate::shape::workflow::coordinate::Coordinate;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const SCHEMA: &str = "plumb.simplex-world/v2";
-pub const DEPTH: usize = 3;
+pub const NODES: usize = 256;
 pub type Key = (String, String);
 pub type Edges = BTreeMap<Key, BTreeSet<Key>>;
 
@@ -17,6 +17,13 @@ pub fn admit(held: &mut BTreeMap<Key, Coordinate>, coordinate: &Coordinate) -> R
 }
 
 pub fn order(edges: &Edges) -> Result<Vec<(Key, usize)>, String> {
+    if edges.len() > NODES
+        && let Some(((scope, name), _)) = edges.iter().nth(NODES)
+    {
+        return Err(format!(
+            "Simplex world exceeds dependency node limit {NODES} at {scope}/{name}"
+        ));
+    }
     let mut waiting: BTreeMap<_, _> = edges
         .iter()
         .map(|(key, direct)| (key.clone(), direct.len()))

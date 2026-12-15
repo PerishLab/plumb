@@ -1,4 +1,5 @@
 use super::{Coordinate, Seal, hydrate};
+use crate::shape::workflow::simplex::graph;
 use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -167,4 +168,42 @@ fn world() {
             "{error}"
         );
     }
+
+    cached(home, "core", "");
+    cached(home, "left", &lock("core", API));
+    cached(home, "right", &lock("core", API));
+    cached(
+        home,
+        "apex",
+        &format!("{}{}", lock("left", API), lock("right", API)),
+    );
+    let seals = super::world(home, &[coordinate("apex")], ORIGIN, offline).unwrap();
+    assert_eq!(seals.len(), 4);
+
+    let chain = ["apex", "high", "mid", "low", "base"];
+    for (index, name) in chain.iter().enumerate() {
+        let nested = chain
+            .get(index + 1)
+            .map(|next| lock(next, API))
+            .unwrap_or_default();
+        cached(home, name, &nested);
+    }
+    assert_eq!(
+        super::world(home, &[coordinate("apex")], ORIGIN, offline)
+            .unwrap()
+            .len(),
+        5
+    );
+
+    cached(home, "left", &lock("right", API));
+    cached(home, "right", &lock("left", API));
+    let error = super::world(home, &[coordinate("left")], ORIGIN, offline).unwrap_err();
+    assert!(error.contains("cyclic Simplex dependency"), "{error}");
+
+    let nested: String = (0..graph::NODES)
+        .map(|index| lock(&format!("n{index}"), API))
+        .collect();
+    cached(home, "apex", &nested);
+    let error = super::world(home, &[coordinate("apex")], ORIGIN, offline).unwrap_err();
+    assert!(error.contains("dependency node limit 256"), "{error}");
 }

@@ -150,19 +150,20 @@ fn plan(lemmas: &BTreeMap<Key, Lemma>, candidate: &Coordinate) -> Result<Vec<Che
         }
     }
     let edges = affected(&upstream, &dependents);
+    if edges.len() > graph::NODES
+        && let Some(((scope, name), _)) = edges.iter().nth(graph::NODES)
+    {
+        return Err(format!(
+            "Simplex reverse dependency graph exceeds node limit {} at {scope}/{name}",
+            graph::NODES
+        ));
+    }
     let mut checks = Vec::new();
     for (key, depth) in graph::order(&edges)? {
         if key == upstream {
             continue;
         }
         let lemma = &lemmas[&key];
-        if depth > graph::DEPTH {
-            return Err(format!(
-                "{} exceeds reverse dependency depth {} (depth {depth})",
-                lemma.coordinate.display(),
-                graph::DEPTH
-            ));
-        }
         checks.push(Check {
             root: lemma.root,
             seat: lemma.seat.clone(),
