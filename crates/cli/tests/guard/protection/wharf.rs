@@ -21,9 +21,13 @@ impl Wharf {
         let base = format!("http://{address}");
         let mut files = BTreeMap::new();
         for (name, body) in tools.iter().copied().chain([("plumb", &[][..])]) {
+            let version = match name {
+                "ectropy" => "v0.23.0",
+                _ => "v0.5.0",
+            };
             let mut pointer = json!({
                 "schema":1, "product":name, "channel":"stable",
-                "releaseVersion":"v0.5.0", "commit":"1".repeat(40)
+                "releaseVersion":version, "commit":"1".repeat(40)
             });
             if name != "plumb" {
                 let bytes = archive(name, body);
@@ -36,7 +40,7 @@ impl Wharf {
                 let mut seal = pointer.clone();
                 seal["artifacts"] = json!({"linux-x64":artifact, "darwin-arm64":artifact});
                 let bytes = serde_json::to_vec(&seal).unwrap();
-                let path = format!("/{name}/v1/releases/stable/v0.5.0/seal.json");
+                let path = format!("/{name}/v1/releases/stable/{version}/seal.json");
                 pointer["seal"] = json!({
                     "name":"seal.json", "url":format!("{base}{path}"),
                     "sha256":plumb::depot::sha(&bytes)

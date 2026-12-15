@@ -8,6 +8,7 @@ pub struct Rules {
     pub blacklist: BTreeSet<String>,
     pub refused: BTreeSet<String>,
     pub simplex: Simplex,
+    pub minimum: BTreeMap<String, semver::Version>,
     pub release: Release,
 }
 
@@ -161,6 +162,7 @@ fn build() -> Result<Rules, String> {
         blacklist,
         refused,
         simplex,
+        minimum: Rules::minimum(deps.get("minimum"))?,
         release: Release {
             ceiling: ceiling(&release)?,
             permitted: counted(&release, "permitted"),
@@ -268,4 +270,34 @@ fn required(value: &toml::Value, key: &str, place: &str) -> Result<String, Strin
         .and_then(toml::Value::as_str)
         .map(str::to_string)
         .ok_or_else(|| format!("{place} must name {key}"))
+}
+
+pub(crate) fn stable(raw: &str) -> Option<semver::Version> {
+    let version = semver::Version::parse(raw.strip_prefix('v')?).ok()?;
+    let zero = version.major == 0 && version.minor == 0 && version.patch == 0;
+    (version.pre.is_empty() && version.build.is_empty() && !zero).then_some(version)
+}
+
+impl Rules {
+    pub(crate) fn minimum(
+        value: Option<&toml::Value>,
+    ) -> Result<BTreeMap<String, semver::Version>, String> {
+        let Some(value) = value else {
+            return Ok(BTreeMap::new());
+        };
+        let table = value
+            .as_table()
+            .ok_or_else(|| "rules/atoms/deps.toml minimum must be a table".to_string())?;
+        let mut found = BTreeMap::new();
+        for (tool, item) in table {
+            let raw = item
+                .as_str()
+                .ok_or_else(|| format!("rules/atoms/deps.toml minimum.{tool} must be a string"))?;
+            let version = stable(raw).ok_or_else(|| {
+                format!("rules/atoms/deps.toml minimum.{tool} must be a stable vX.Y.Z version")
+            })?;
+            found.insert(tool.clone(), version);
+        }
+        Ok(found)
+    }
 }

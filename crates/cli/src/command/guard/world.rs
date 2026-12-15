@@ -91,11 +91,15 @@ impl super::runtime::Controls {
         }
         programs.sort();
         programs.dedup();
+        let root = root
+            .canonicalize()
+            .map_err(|error| format!("cannot resolve execution root: {error}"))?;
+        let search = environment.search(&root)?;
         let execution = plumb::config::Execution::pinned(
             environment,
             &programs,
-            root,
-            self.bindings(&programs)?,
+            &root,
+            self.bindings(&programs, &search)?,
         )?;
         if cargo {
             crate::execution::cargo::msvc::tools(&execution)?;

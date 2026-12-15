@@ -116,4 +116,36 @@ mod tests {
                 .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
         );
     }
+
+    #[test]
+    fn minimum() {
+        plumb::depot::carry(super::FILES);
+        let rules = crate::catalog::set::rules().expect("carried rules");
+        assert_eq!(
+            rules.minimum.get("ectropy"),
+            Some(&semver::Version::new(0, 23, 0))
+        );
+        assert_eq!(
+            rules.minimum.get("simplex"),
+            Some(&semver::Version::new(0, 5, 0))
+        );
+        assert!(
+            crate::catalog::set::Rules::minimum(None)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(crate::catalog::set::Rules::minimum(Some(&toml::Value::Integer(1))).is_err());
+        for bad in [
+            toml::Value::Integer(1),
+            toml::Value::String("0.5.0".into()),
+            toml::Value::String("v0.5.0-rc.1".into()),
+            toml::Value::String("v0.5.0+meta".into()),
+            toml::Value::String("v0.0.0".into()),
+            toml::Value::String("invalid".into()),
+        ] {
+            let mut table = toml::Table::new();
+            table.insert("simplex".into(), bad);
+            assert!(crate::catalog::set::Rules::minimum(Some(&toml::Value::Table(table))).is_err());
+        }
+    }
 }

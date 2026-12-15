@@ -175,5 +175,67 @@ fn guard() {
     assert!(String::from_utf8_lossy(&bad.stderr).contains("spec digest mismatch"));
 }
 
+#[cfg(unix)]
+#[test]
+fn bootstrap() {
+    for hosted in [true, false] {
+        let fixture = tempfile::tempdir().unwrap();
+        let seat = Seat(fixture.path());
+        let home = tempfile::tempdir().unwrap();
+        let tools = home.path().join("tools");
+        let store = home.path().join("simplex");
+        std::fs::create_dir_all(&tools).unwrap();
+        std::fs::create_dir_all(&store).unwrap();
+        let calls = home.path().join("calls");
+        let script = format!(
+            "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'simplex v0.5.0'; exit 0; fi\necho \"$*\" >> '{}'\nif [ \"$1\" = specs ] || [ \"$3\" = specs ]; then test -f .simplex/specs/unit/probe.sx || exit 88; fi\n",
+            calls.display()
+        );
+        support::executable(&tools.join("simplex"), &script);
+        let workspace = if hosted {
+            "schema = \"simplex.workspace/v1\"\nlemmas = [\"parcel\"]\napps = [\"simplex\"]\n"
+        } else {
+            WORKSPACE
+        };
+        seat.write("simplex.toml", workspace);
+        seat.write("lemmas/parcel/simplex.toml", &manifest(""));
+        seat.write("lemmas/parcel/mark.sx", MARK);
+        let entry = if hosted {
+            "apps/simplex/main.sx"
+        } else {
+            "apps/probe/main.sx"
+        };
+        seat.write(entry, ENTRY);
+        seat.git(&["init", "-q", "-b", "feature/bootstrap"]);
+        seat.git(&[
+            "remote",
+            "add",
+            "origin",
+            "https://github.com/PerishLab/simplex.git",
+        ]);
+        specs(&seat, &store);
+        let extra = if hosted { "bootstrap = true\n" } else { "" };
+        let head = "[identity]\nns = \"simplex\"\n[workflow.hash.guard]\nsimplex = [\"suite://simplex\"]\n[release.simplex]\n";
+        let tail =
+            "[release.specs]\nsource = 'https://specs.simplex.invalid.test'\nversion = 'v0.1.0'\n";
+        seat.write("plumb.toml", &format!("{head}{extra}{tail}"));
+        seat.git(&["add", "."]);
+        let ok = seat.run(home.path(), &["guard", "--json"], Some(&store));
+        let err = String::from_utf8_lossy(&ok.stderr);
+        assert!(ok.status.success(), "{err}");
+        let lines: Vec<String> = std::fs::read_to_string(&calls)
+            .unwrap()
+            .lines()
+            .map(str::to_string)
+            .collect();
+        let expected = if hosted {
+            "run apps/simplex/main.sx specs .simplex/specs"
+        } else {
+            "specs .simplex/specs"
+        };
+        assert_eq!(lines, vec!["format --check", "build", expected]);
+    }
+}
+
 #[path = "control.rs"]
 mod control;

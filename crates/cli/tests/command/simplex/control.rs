@@ -63,7 +63,7 @@ fn home() -> tempfile::TempDir {
     fs::create_dir(&tools).unwrap();
     support::executable(
         &tools.join("lagging"),
-        "#!/bin/sh\ntouch \"$(dirname \"$0\")/called\"\necho 'simplex v0.4.1'\nexit 91\n",
+        "#!/bin/sh\nif [ \"$1\" = --version ]; then\n  case \"$0\" in\n    *ectropy) echo 'ectropy v0.22.0' ;;\n    *) echo 'simplex v0.4.1' ;;\n  esac\n  exit 0\nfi\ntouch \"$(dirname \"$0\")/called\"\nexit 91\n",
     );
     for name in ["simplex", "ectropy"] {
         std::os::unix::fs::symlink("lagging", tools.join(name)).unwrap();
@@ -79,7 +79,10 @@ fn serve(home: &Path, edit: impl FnMut(&str, &mut Vec<u8>) + Send + 'static) -> 
     Wharf::serve(
         &[
             ("simplex", script.as_bytes()),
-            ("ectropy", b"#!/bin/sh\necho clean\n"),
+            (
+                "ectropy",
+                b"#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'ectropy v0.23.0'; exit 0; fi\necho clean\n",
+            ),
         ],
         edit,
     )
@@ -178,10 +181,62 @@ fn integrity() {
 }
 
 #[test]
+fn ahead() {
+    let fixture = Fixture::new();
+    let home = tempfile::tempdir().unwrap();
+    let root = home.path();
+    let tools = root.join("tools");
+    fs::create_dir(&tools).unwrap();
+    let script = format!(
+        "#!/bin/sh\necho \"$0 $*\" >> '{}/calls'\nif [ \"$1\" = --version ]; then echo 'simplex v0.6.0'; fi\n",
+        root.display()
+    );
+    support::executable(&tools.join("simplex"), &script);
+    support::executable(
+        &tools.join("ectropy"),
+        "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'ectropy v0.24.0'; exit 0; fi\necho clean\n",
+    );
+    let count = Arc::new(AtomicUsize::new(0));
+    let requests = count.clone();
+    let server = serve(root, move |path, _| {
+        if path == "/simplex/archive.tar.gz" {
+            requests.fetch_add(1, Ordering::SeqCst);
+        }
+    });
+    success(fixture.run(root, &server, false));
+    assert_eq!(count.load(Ordering::SeqCst), 0);
+    assert!(!root.join("control/simplex").exists());
+    let log = fs::read_to_string(root.join("calls")).unwrap();
+    for args in ["format --check", "build"] {
+        assert!(
+            log.contains(&format!("{}/simplex {args}", tools.display())),
+            "{log}"
+        );
+    }
+
+    let below = self::home();
+    let server = serve(below.path(), |path, bytes| {
+        if path == "/simplex/v1/channels/stable.json" {
+            let mut pointer: Value = serde_json::from_slice(bytes).unwrap();
+            pointer["releaseVersion"] = "v0.4.2".into();
+            *bytes = serde_json::to_vec(&pointer).unwrap();
+        }
+    });
+    let result = fixture.run(below.path(), &server, false);
+    assert!(!result.status.success());
+    let error = String::from_utf8_lossy(&result.stderr);
+    assert!(error.contains("below minimum v0.5.0"), "{error}");
+}
+
+#[test]
 fn rollover() {
     let home = home();
     let fixture = Fixture::new();
-    for (tool, full) in [("simplex", true), ("ectropy", false), ("plumb", true)] {
+    for (tool, next, full) in [
+        ("simplex", "v0.6.0", true),
+        ("ectropy", "v0.24.0", false),
+        ("plumb", "v0.5.1", true),
+    ] {
         let mut seen = false;
         let server = serve(home.path(), move |path, bytes| {
             if path != format!("/{tool}/v1/channels/stable.json") {
@@ -189,12 +244,16 @@ fn rollover() {
             }
             if seen {
                 let mut pointer: Value = serde_json::from_slice(bytes).unwrap();
-                pointer["releaseVersion"] = "v0.5.1".into();
+                pointer["releaseVersion"] = next.into();
                 *bytes = serde_json::to_vec(&pointer).unwrap();
             }
             seen = true;
         });
         let result = fixture.run(home.path(), &server, full);
+        if tool != "plumb" {
+            success(result);
+            continue;
+        }
         assert!(!result.status.success());
         let refusal: Value =
             serde_json::from_slice(&result.stdout).unwrap_or_else(|_| panic!("{result:?}"));
@@ -203,7 +262,7 @@ fn rollover() {
             refusal["message"]
                 .as_str()
                 .unwrap()
-                .contains(&format!("{tool} v0.5.0 -> v0.5.1"))
+                .contains("plumb v0.5.0 -> v0.5.1")
         );
     }
 }

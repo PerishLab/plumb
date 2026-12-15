@@ -177,6 +177,35 @@ impl Tree {
         }
         Ok(evidence)
     }
+
+    pub fn command(&self) -> Result<Vec<String>, String> {
+        let bootstrap = self.has("apps/simplex/main.sx")
+            && self
+                .text("plumb.toml")?
+                .and_then(|text| text.parse::<toml::Table>().ok())
+                .and_then(|doc| {
+                    doc.get("release")
+                        .and_then(|release| release.get("simplex"))
+                        .and_then(|simplex| simplex.get("bootstrap"))
+                        .and_then(toml::Value::as_bool)
+                })
+                == Some(true);
+        if bootstrap {
+            Ok(vec![
+                "simplex".into(),
+                "run".into(),
+                "apps/simplex/main.sx".into(),
+                "specs".into(),
+                ".simplex/specs".into(),
+            ])
+        } else {
+            Ok(vec![
+                "simplex".into(),
+                "specs".into(),
+                ".simplex/specs".into(),
+            ])
+        }
+    }
 }
 
 fn layout(manifest: &str) -> Result<(), String> {
