@@ -204,24 +204,60 @@ impl Controls {
         Ok(())
     }
 
-    pub(crate) fn require(&mut self, name: &str) -> Result<(), String> {
-        if self.enabled && matches!(name, "simplex" | "ectropy") && !self.tools.contains_key(name) {
-            self.pin()?;
-            let channel = Control::snapshot(name, self.base.as_deref())?;
-            let tool = resolve(&channel)?;
-            self.tools.insert(name.into(), tool);
-            self.channels.push(channel);
+    pub(crate) fn require(
+        &mut self,
+        name: &str,
+        search: &plumb::config::Search,
+    ) -> Result<(), String> {
+        if !self.enabled || self.tools.contains_key(name) {
+            return Ok(());
         }
+        let Some(floor) = crate::catalog::set::rules()?.minimum.get(name) else {
+            return Ok(());
+        };
+        self.pin()?;
+        if let Ok(path) = search.resolve(name)
+            && probe(&path, name).is_some_and(|found| found >= *floor)
+        {
+            self.tools.insert(name.into(), Tool::at(path)?);
+            return Ok(());
+        }
+        let channel = Control::snapshot(name, self.base.as_deref())?;
+        let offered = crate::catalog::set::stable(channel.version());
+        if offered.is_none_or(|found| found < *floor) {
+            return Err(format!(
+                "{name} stable {} is below minimum v{floor}",
+                channel.version()
+            ));
+        }
+        let tool = resolve(&channel)?;
+        self.tools.insert(name.into(), tool);
         Ok(())
     }
 
     pub(crate) fn bindings(
         &mut self,
         programs: &[String],
+        search: &plumb::config::Search,
     ) -> Result<&std::collections::BTreeMap<String, plumb::config::Tool>, String> {
         for program in programs {
-            self.require(program)?;
+            self.require(program, search)?;
         }
         Ok(&self.tools)
     }
+}
+
+fn probe(path: &Path, name: &str) -> Option<semver::Version> {
+    let output = plumb::config::detached(path)
+        .arg("--version")
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = std::str::from_utf8(&output.stdout).ok()?;
+    let line = text.lines().next()?;
+    let rest = line.strip_prefix(&format!("{name} "))?;
+    let token = rest.split(['@', ' ', '\t']).next()?;
+    crate::catalog::set::stable(token)
 }

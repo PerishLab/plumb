@@ -28,3 +28,7 @@ rule = "deps.simplex-channel-admitted"
 scopes = ["perish"]
 channel = "stable"
 lockfiles = ["simplex.lock"]
+
+[minimum]
+ectropy = "v0.23.0"
+simplex = "v0.5.0"

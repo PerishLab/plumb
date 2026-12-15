@@ -52,21 +52,6 @@ impl Prepared {
         let topology = crate::shape::topology::world(&index.root, manifest.as_deref())?;
         index.settle()?;
         let prepared = selection.checks(&captured, &product)?;
-        if captured.has("simplex.toml") {
-            controls.require("simplex")?;
-        }
-        if manifest
-            .as_deref()
-            .and_then(|text| text.parse::<toml::Table>().ok())
-            .is_some_and(|doc| doc.contains_key("ectropy"))
-        {
-            controls.require("ectropy")?;
-        }
-        for check in &prepared {
-            if let Some(name) = check.name.strip_prefix("guard/") {
-                controls.require(name)?;
-            }
-        }
         let protection = crate::execution::lock::Protection::read(
             &index.root,
             !matches!(selection, Selection::Compiler),
@@ -132,11 +117,7 @@ impl Prepared {
                 ("guard/simplex", _) => {
                     let bound = simplex::bind(&captured, input, &mut execution)?;
                     if bound.specs.as_ref().is_some_and(|files| !files.is_empty()) {
-                        item.commands.push(vec![
-                            "simplex".into(),
-                            "specs".into(),
-                            ".simplex/specs".into(),
-                        ]);
+                        item.commands.push(captured.command()?);
                         specs = bound.specs;
                     }
                     bound.input

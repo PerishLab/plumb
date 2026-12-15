@@ -35,6 +35,10 @@ done
 grep -q 'version = "0.2.0"' Cargo.lock
 "#,
     );
+    support::executable(
+        &tools.join("ectropy"),
+        "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'ectropy v0.23.0'; exit 0; fi\necho clean\n",
+    );
     let server = wharf::Wharf::serve(&[("ectropy", b"#!/bin/sh\necho clean\n")], |_, _| {});
     let config = fixture.root.path().join("plumb.toml");
     let text = std::fs::read_to_string(&config).unwrap();
