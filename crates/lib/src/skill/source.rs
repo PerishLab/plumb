@@ -1,10 +1,12 @@
 use super::{Ask, Done, Error, Kit, Record, Report, fetch};
+use std::path::Path;
 
 pub struct Depot<'a> {
     kit: &'a Kit,
     source: &'a str,
     product: &'a str,
-    version: &'a str,
+    version: Option<&'a str>,
+    binary: Option<&'a Path>,
 }
 
 pub(super) trait Source {
@@ -20,14 +22,32 @@ impl Kit {
             kit: self,
             source,
             product,
-            version,
+            version: Some(version),
+            binary: None,
+        }
+    }
+
+    pub fn foreign<'a>(&'a self, source: &'a str, product: &'a str) -> Depot<'a> {
+        Depot {
+            kit: self,
+            source,
+            product,
+            version: None,
+            binary: None,
         }
     }
 }
 
-impl Depot<'_> {
+impl<'a> Depot<'a> {
+    pub fn binary(mut self, path: &'a Path) -> Self {
+        self.binary = Some(path);
+        self
+    }
+
     pub fn channel(&self) -> String {
-        fetch::channel(self.version)
+        self.version
+            .map(fetch::channel)
+            .unwrap_or_else(|| "stable".to_string())
     }
 
     pub fn install(&self, ask: &Ask) -> Result<Done, Error> {
@@ -67,18 +87,25 @@ impl Source for Release<'_> {
 
 impl Source for Depot<'_> {
     fn resolve(&self, ask: &Ask) -> Result<fetch::Grant, Error> {
-        if ask.channel.trim() == "stable" && !fetch::belongs("stable", self.version) {
-            return Err(Error::Staged(self.version.to_string()));
+        let wanted = fetch::Wanted {
+            channel: &ask.channel,
+            version: ask.version.as_deref(),
+        };
+        let Some(running) = self.version else {
+            return fetch::foreign(
+                fetch::Foreign {
+                    source: self.source,
+                    releases: &self.kit.url,
+                    product: self.product,
+                    binary: self.binary,
+                },
+                wanted,
+            );
+        };
+        if ask.channel.trim() == "stable" && !fetch::belongs("stable", running) {
+            return Err(Error::Staged(running.to_string()));
         }
-        fetch::depot(
-            self.source,
-            self.product,
-            self.version,
-            fetch::Wanted {
-                channel: &ask.channel,
-                version: ask.version.as_deref(),
-            },
-        )
+        fetch::depot(self.source, self.product, running, wanted)
     }
 
     fn admits(&self, channel: &str) -> bool {

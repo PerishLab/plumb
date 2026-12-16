@@ -1,6 +1,8 @@
+mod product;
 mod transport;
 
 use super::Error;
+pub use product::{Foreign, foreign};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -110,6 +112,10 @@ pub fn depot(
     if selected != running || !belongs(channel, selected) {
         return Err(Error::Version(selected.to_string()));
     }
+    query(source, product, channel, selected)
+}
+
+fn query(source: &str, product: &str, channel: &str, selected: &str) -> Result<Grant, Error> {
     let generation = crate::depot::v3::Generation::latest(crate::depot::v3::Query {
         source,
         product,
@@ -202,8 +208,8 @@ fn exact(url: &str, sha: &str) -> Result<Vec<u8>, Error> {
     Ok(bytes)
 }
 
-fn valid(channel: &str) -> bool {
-    let mut bytes = channel.bytes();
+pub fn valid(name: &str) -> bool {
+    let mut bytes = name.bytes();
     matches!(bytes.next(), Some(b'a'..=b'z'))
         && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }

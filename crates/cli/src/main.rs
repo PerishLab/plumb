@@ -165,10 +165,13 @@ pub(crate) enum Command {
         #[arg(long)]
         write: bool,
     },
-    #[command(about = "Install, inspect, and upgrade the briefs a release carries")]
+    #[command(
+        about = "Install, inspect, and upgrade the briefs a release carries",
+        long_about = plumb::seat::resource!("help/skill.txt")
+    )]
     Skill {
-        #[command(subcommand)]
-        deed: consumption::skill::Deed,
+        #[command(flatten)]
+        request: consumption::skill::Request,
     },
     #[command(about = "Query the catalogued law by namespace, tag, standing, or owner")]
     Rule {

@@ -112,7 +112,7 @@ pub(crate) fn execute(command: Command) -> i32 {
         Command::Policy { target, write } => {
             render::Seat::new(PathBuf::from(target.root)).policy(write)
         }
-        Command::Skill { deed } => crate::consumption::skill::run(deed),
+        Command::Skill { request } => crate::consumption::skill::run(request),
         Command::Rule { deed } => crate::catalog::query::run(deed),
         Command::Changelog {
             target,
