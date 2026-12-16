@@ -31,12 +31,15 @@ pub(super) struct Request {
 }
 
 #[derive(Deserialize)]
-pub(super) struct Commit {
+pub(in crate::command::cache) struct Commit {
+    pub sha: String,
     pub tree: Blob,
+    #[serde(default)]
+    pub parents: Vec<Blob>,
 }
 
 #[derive(Deserialize)]
-pub(super) struct Blob {
+pub(in crate::command::cache) struct Blob {
     pub sha: String,
 }
 
@@ -153,6 +156,10 @@ fn take(hunt: &mut Hunt<'_>, artifact: &Artifact, slot: &Slot) -> Result<bool, S
         "repos/{}/git/commits/{}",
         hunt.repository, run.head
     ))?;
+    if commit.sha != run.head {
+        hunt.scan.refused += 1;
+        return Ok(false);
+    }
     let mut requests = run.requests();
     if !belongs(hunt.trees, &commit.tree.sha, hunt.pull, &requests)
         && hunt.pull.is_some()
