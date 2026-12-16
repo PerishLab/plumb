@@ -48,3 +48,18 @@ keeps foreign product ledgers isolated under `<PLUMB_HOME>/state/skills/<product
 plumb skill install --product simplex
 plumb skill --product simplex status --json
 ```
+
+## CI cache transport
+
+Declare, restore, and save compilation and verified read-only specification
+material across clean-room organization Guard runs:
+
+```sh
+plumb cache transport --json --declare .
+plumb cache transport --json --restore --fetch .
+plumb cache transport --json --save .
+```
+
+When read-only Actions credentials are present, `--restore --fetch` also stages
+the newest accepted default-branch `guard-runtime` baseline so full remote Guard
+can reuse unchanged non-wildcard actions without trusting local commit proofs.
