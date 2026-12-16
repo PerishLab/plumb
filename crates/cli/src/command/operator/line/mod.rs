@@ -107,6 +107,7 @@ pub(in crate::command) fn open(
     let source = "refs/heads/main";
     let head = reference(&line.listing, source)
         .ok_or_else(|| format!("{remote} has no main to open a line from"))?;
+    boundary(&line, &version, source, &head)?;
     let route = match successor {
         Some(blob) => line.seat().successor(blob, &version, Stage::Open(&head))?,
         None => remote.to_string(),
@@ -225,6 +226,27 @@ fn unreleased(line: &Line, version: &str, head: &str, branch: &str) -> Result<()
     Err(format!(
         "{branch} stands at {head}, which neither main nor any marker of {version} holds; abandoning it would lose those commits"
     ))
+}
+
+fn boundary(line: &Line, version: &str, source: &str, head: &str) -> Result<(), String> {
+    let Some(prior) = super::owed::below(&line.listing, version) else {
+        return Ok(());
+    };
+    let vault = super::vault::Vault::open(&line.root, Some(&line.remote))?;
+    let tag = format!("refs/tags/{}", prior.marker);
+    vault.verify(&super::vault::Boundary {
+        prior: super::vault::Point {
+            marker: &prior.marker,
+            reference: Some(&tag),
+            commit: &prior.commit,
+        },
+        candidate: super::vault::Point {
+            marker: version,
+            reference: Some(source),
+            commit: head,
+        },
+        target: version,
+    })
 }
 
 fn named(raw: &str) -> String {

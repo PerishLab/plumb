@@ -84,9 +84,8 @@ const SIMPLEX: Held = Held {
 };
 
 impl Environment {
-    pub fn simplex(&mut self) -> Result<PathBuf, String> {
-        let home = self
-            .get(HOME)
+    pub fn home(&self) -> Option<PathBuf> {
+        self.get(HOME)
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)
             .or_else(|| {
@@ -95,12 +94,19 @@ impl Environment {
                     .map(|path| PathBuf::from(path).join(".simplex"))
             })
             .or_else(|| crate::config::home().map(|path| path.join("simplex")))
-            .ok_or("cannot resolve SIMPLEX_HOME")?;
+    }
+
+    pub fn relocate(&mut self, home: &std::path::Path) -> Result<PathBuf, String> {
         let home = std::path::absolute(home)
             .map_err(|error| format!("cannot resolve SIMPLEX_HOME: {error}"))?;
         let value = home.to_str().ok_or("SIMPLEX_HOME path is not UTF-8")?;
         self.values.insert(HOME.into(), value.into());
         Ok(home)
+    }
+
+    pub fn simplex(&mut self) -> Result<PathBuf, String> {
+        let home = self.home().ok_or("cannot resolve SIMPLEX_HOME")?;
+        self.relocate(&home)
     }
 }
 

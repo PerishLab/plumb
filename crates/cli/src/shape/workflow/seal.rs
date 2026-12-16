@@ -1,7 +1,7 @@
 use super::coordinate::{Coordinate, digest, text};
 use crate::catalog::rules::release as law;
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 mod store;
@@ -25,6 +25,24 @@ pub struct Seal {
     pub api: String,
     pub abi: String,
     pub dependencies: Vec<Locked>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub struct Shift {
+    pub before: String,
+    pub after: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub struct Change {
+    pub scope: String,
+    pub name: String,
+    pub added: bool,
+    pub removed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub api: Option<Shift>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub abi: Option<Shift>,
 }
 
 impl Seal {
@@ -71,6 +89,57 @@ impl Seal {
             "https://simplex.perish.uk",
             plumb::bucket::fetch,
         )
+    }
+
+    pub fn diff(before: &[Self], after: &[Self]) -> Result<Vec<Change>, String> {
+        let prior = index(before)?;
+        let current = index(after)?;
+        let mut keys = BTreeSet::new();
+        keys.extend(prior.keys().cloned());
+        keys.extend(current.keys().cloned());
+        let mut changes = Vec::new();
+        for key in keys {
+            match (prior.get(&key), current.get(&key)) {
+                (Some(_), None) => changes.push(Change {
+                    scope: key.0,
+                    name: key.1,
+                    added: false,
+                    removed: true,
+                    api: None,
+                    abi: None,
+                }),
+                (None, Some(_)) => changes.push(Change {
+                    scope: key.0,
+                    name: key.1,
+                    added: true,
+                    removed: false,
+                    api: None,
+                    abi: None,
+                }),
+                (Some(held), Some(now)) => {
+                    let api = (held.api != now.api).then(|| Shift {
+                        before: held.api.clone(),
+                        after: now.api.clone(),
+                    });
+                    let abi = (held.abi != now.abi).then(|| Shift {
+                        before: held.abi.clone(),
+                        after: now.abi.clone(),
+                    });
+                    if api.is_some() || abi.is_some() {
+                        changes.push(Change {
+                            scope: key.0,
+                            name: key.1,
+                            added: false,
+                            removed: false,
+                            api,
+                            abi,
+                        });
+                    }
+                }
+                (None, None) => {}
+            }
+        }
+        Ok(changes)
     }
 
     pub fn evolution(

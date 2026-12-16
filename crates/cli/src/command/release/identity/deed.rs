@@ -111,6 +111,25 @@ pub enum Deed {
     },
     #[command(about = "Report whether main holds the standing stable marker's changes")]
     Rejoin,
+    #[command(about = "Inspect SemVer, seal, and specs release boundaries without writing")]
+    Preflight {
+        #[arg(long, default_value = "origin")]
+        remote: String,
+        #[arg(long)]
+        candidate: Option<String>,
+        #[arg(long)]
+        target: Option<String>,
+        #[arg(long)]
+        from: Option<String>,
+        #[arg(long)]
+        retire: Vec<String>,
+        #[arg(long)]
+        overlay: Vec<std::path::PathBuf>,
+        #[arg(long)]
+        audit: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]

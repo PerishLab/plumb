@@ -12,6 +12,7 @@ use record::next;
 mod simplex;
 mod stamp;
 pub(super) mod status;
+pub(in crate::command) mod vault;
 
 const WORKFLOW: &str = "ship.yml";
 const PRERELEASES: [&str; 2] = ["rc", "beta"];

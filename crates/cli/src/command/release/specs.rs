@@ -1,5 +1,5 @@
 mod binding;
-mod harvest;
+pub(super) mod harvest;
 mod seat;
 
 use clap::Subcommand;

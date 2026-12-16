@@ -4,7 +4,7 @@ mod line;
 mod mark;
 mod owed;
 mod rejoin;
-mod value;
+pub(in crate::command) mod value;
 mod wharf;
 mod worktree;
 
@@ -18,6 +18,8 @@ pub(super) use owed::settle::{Settle, settle};
 pub(super) use rejoin::rejoin;
 pub(super) use wharf::stamp;
 pub(super) use wharf::status::status;
+pub(in crate::command) use wharf::vault;
+pub(in crate::command) use worktree::root;
 
 #[derive(Args)]
 #[group(skip)]
