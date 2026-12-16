@@ -4,14 +4,23 @@ use crate::shape::workflow::simplex::{Evidence, LEMMA, lemmas};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-pub(super) struct Tree<'a>(pub(super) &'a Path);
+pub(in crate::command) struct Tree<'a>(pub(in crate::command) &'a Path);
 
 impl Tree<'_> {
-    fn context(&self, paths: &[String]) -> Result<plumb::config::Execution, String> {
+    fn context(
+        &self,
+        paths: &[String],
+    ) -> Result<(plumb::config::Execution, tempfile::TempDir), String> {
         let environment = crate::execution::environment("simplex")?;
         let mut execution =
             plumb::config::Execution::new(environment, &["simplex".into()], self.0)?;
-        let home = execution.environment.simplex()?;
+        let temp = tempfile::tempdir().map_err(|error| error.to_string())?;
+        let store = temp.path().join("store");
+        std::fs::create_dir_all(&store).map_err(|error| error.to_string())?;
+        if let Some(existing) = execution.environment.home() {
+            mirror(&existing.join("store"), &store)?;
+        }
+        let home = execution.environment.relocate(temp.path())?;
         let evidence = Evidence::selected(self.0, paths);
         if let Some(error) = evidence.unread.first().or_else(|| evidence.invalid.first()) {
             return Err(error.clone());
@@ -24,13 +33,14 @@ impl Tree<'_> {
         Seal::hydrate(&home, &coords)?;
         Seal::verify(&home, &coords)?;
         crate::command::guard::workflow::simplex::producer(&execution)?;
-        Ok(execution)
+        Ok((execution, temp))
     }
 
-    pub(super) fn seals(&self, paths: &[String]) -> Result<Vec<Seal>, String> {
+    pub(in crate::command) fn seals(&self, paths: &[String]) -> Result<Vec<Seal>, String> {
         let published = self.graph(paths)?;
         if published.values().all(|node| node.deps.is_empty()) {
-            return direct(&self.context(paths)?, paths);
+            let (execution, _home) = self.context(paths)?;
+            return direct(&execution, paths);
         }
         let nodes = self.graph(&lemmas(self.0)?)?;
         let ordered = order(&published, &nodes)?;
@@ -38,7 +48,15 @@ impl Tree<'_> {
             .iter()
             .map(|name| nodes[name].seat.clone())
             .collect::<Vec<_>>();
-        self.staged(&self.context(&closure)?, &nodes, ordered, &published)
+        let (execution, home) = self.context(&closure)?;
+        Stage {
+            root: self.0,
+            execution: &execution,
+            home: home.path(),
+            nodes: &nodes,
+            published: &published,
+        }
+        .run(ordered)
     }
 
     fn graph(&self, paths: &[String]) -> Result<BTreeMap<String, Node>, String> {
@@ -74,29 +92,29 @@ impl Tree<'_> {
         }
         Ok(held)
     }
+}
 
-    fn staged(
-        &self,
-        execution: &plumb::config::Execution,
-        nodes: &BTreeMap<String, Node>,
-        ordered: Vec<String>,
-        published: &BTreeMap<String, Node>,
-    ) -> Result<Vec<Seal>, String> {
-        let home = tempfile::tempdir().map_err(|error| error.to_string())?;
-        let store = home.path().join("store");
-        std::fs::create_dir_all(&store).map_err(|error| error.to_string())?;
-        if let Some(existing) = execution.environment.get("SIMPLEX_HOME") {
-            mirror(&Path::new(existing).join("store"), &store)?;
-        }
-        let home = home
-            .path()
+struct Stage<'a> {
+    root: &'a Path,
+    execution: &'a plumb::config::Execution,
+    home: &'a Path,
+    nodes: &'a BTreeMap<String, Node>,
+    published: &'a BTreeMap<String, Node>,
+}
+
+impl Stage<'_> {
+    fn run(&self, ordered: Vec<String>) -> Result<Vec<Seal>, String> {
+        let store = self.home.join("store");
+        let home = self
+            .home
             .to_str()
             .ok_or("temporary SIMPLEX_HOME path is not UTF-8")?
             .to_string();
-        let mut held = Vec::with_capacity(published.len());
+        let mut held = Vec::with_capacity(self.published.len());
         for name in ordered {
-            let node = &nodes[&name];
-            let output = execution
+            let node = &self.nodes[&name];
+            let output = self
+                .execution
                 .output(&[
                     "simplex".into(),
                     "publish".into(),
@@ -112,7 +130,7 @@ impl Tree<'_> {
                     String::from_utf8_lossy(&output.stderr).trim()
                 ));
             }
-            if !published.contains_key(&name) {
+            if !self.published.contains_key(&name) {
                 continue;
             }
             let path = store
@@ -125,7 +143,7 @@ impl Tree<'_> {
                 format!(
                     "cannot read {} in {}: {error}",
                     path.display(),
-                    self.0.display()
+                    self.root.display()
                 )
             })?;
             held.push(Seal::parse(&body, &node.seat)?);

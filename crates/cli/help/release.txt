@@ -4,6 +4,15 @@ Assess reads supplied version-boundary observations through the shared
 plumb::semantics protocol. It is advisory and read-only; release assess --help
 defines its input, trust limits and exit codes. It does not enable a release gate.
 
+Preflight inspects release SemVer, Simplex seal, and specs fold boundaries
+without writing to the working repository or SIMPLEX_HOME. It compares the
+standing stable tag against the candidate commit in an isolated bare Git clone
+and temporary SIMPLEX_HOME, computes the minimum admissible version and audit
+requirement, and validates an optional --target against ascending markers,
+in-flight release lines, seal evolution, and specs rollover constraints. It
+exits 0 only when conflicts and unknowns are empty, and fails closed with exit 1
+otherwise.
+
 Release owns identity, not distribution. A marker is one annotated Git tag on the
 head of its release line, naming the version and, for a stable marker, the
 prerelease it promotes. Stamp creates it: a beta or rc marker takes the next

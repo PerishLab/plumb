@@ -1,4 +1,5 @@
 use super::{binding, harvest};
+use crate::command::operator::vault::{self, Boundary, Point, Vault};
 use plumb::specs::{Bound, Generation, Manifest, Next, Patch, Receipt, Snapshot, World};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -125,6 +126,9 @@ impl<'a> Seat<'a> {
                 retire: Vec::new(),
             });
         }
+        if input.publish {
+            boundary(self.root, &text, from, input.next.version)?;
+        }
         let control = input
             .publish
             .then(|| plumb::specs::Writer::declared(&manifest))
@@ -183,6 +187,62 @@ fn admit(
         }
     }
     Ok(())
+}
+
+fn boundary(root: &Path, text: &str, from: &str, next: &str) -> Result<(), String> {
+    let parsed: vault::Manifest =
+        toml::from_str(text).map_err(|error| format!("cannot parse plumb.toml: {error}"))?;
+    let active = parsed
+        .release
+        .simplex
+        .as_ref()
+        .is_some_and(|simplex| !simplex.bootstrap && simplex.lemmas.is_some());
+    if !active {
+        return Ok(());
+    }
+    let vault = Vault::open(root, Some("origin"))?;
+    let head = vault.commit("HEAD")?;
+    let reference = format!("refs/tags/{from}");
+    let prior = match vault.commit(&reference) {
+        Ok(commit) => commit,
+        Err(_) => {
+            let listing = vault.listing().map_err(|error| {
+                format!("cannot resolve baseline tag {from} for simplex seal boundary: {error}")
+            })?;
+            tagged(&listing, &reference).ok_or_else(|| {
+                format!("cannot locate baseline tag {from} for simplex seal boundary")
+            })?
+        }
+    };
+    vault.verify(&Boundary {
+        prior: Point {
+            marker: from,
+            reference: Some(&reference),
+            commit: &prior,
+        },
+        candidate: Point {
+            marker: next,
+            reference: None,
+            commit: &head,
+        },
+        target: next,
+    })
+}
+
+fn tagged(listing: &str, reference: &str) -> Option<String> {
+    let peeled = format!("{reference}^{{}}");
+    listing
+        .lines()
+        .find_map(|line| {
+            let (object, held) = line.split_once('\t')?;
+            (held == peeled).then(|| object.to_string())
+        })
+        .or_else(|| {
+            listing.lines().find_map(|line| {
+                let (object, held) = line.split_once('\t')?;
+                (held == reference).then(|| object.to_string())
+            })
+        })
 }
 
 fn document(root: &Path) -> Result<String, String> {

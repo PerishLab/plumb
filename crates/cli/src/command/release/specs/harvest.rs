@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::{Component, Path};
 
-pub(super) fn units(dir: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
+pub(in crate::command::release) fn units(dir: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let files = Harvest::collect(dir)?;
     if files.is_empty() {
         return Err("spec archive is empty".into());

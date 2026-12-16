@@ -3,6 +3,7 @@ pub(in crate::command) mod channel;
 mod collect;
 mod facts;
 mod identity;
+mod preflight;
 pub mod specs;
 
 pub use identity::deed::Deed;
@@ -33,6 +34,29 @@ pub fn run(deed: Deed) -> i32 {
     if let Deed::Assess { input } = &deed {
         return assess::Assess(input).run();
     }
+    if let Deed::Preflight {
+        remote,
+        candidate,
+        target,
+        from,
+        retire,
+        overlay,
+        audit,
+        json,
+    } = &deed
+    {
+        return preflight::Input {
+            remote,
+            candidate: candidate.as_deref(),
+            target: target.as_deref(),
+            from: from.as_deref(),
+            retire,
+            overlay,
+            audit: audit.as_deref(),
+            json: *json,
+        }
+        .run();
+    }
     let result = execute(deed);
     match result {
         Ok(message) => {
@@ -53,6 +77,7 @@ fn execute(deed: Deed) -> Result<String, String> {
         }
         Deed::Collect { .. } => Err("collection uses its read-only entry point".into()),
         Deed::Assess { .. } => Err("assessment uses its read-only entry point".into()),
+        Deed::Preflight { .. } => Err("preflight uses its read-only entry point".into()),
         Deed::Stamp {
             version,
             remote,

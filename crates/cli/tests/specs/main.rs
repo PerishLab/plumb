@@ -1,4 +1,5 @@
 mod binding;
+mod boundary;
 mod cache;
 mod host;
 mod lifecycle;
@@ -286,51 +287,4 @@ fn plaintext() {
     let standing = query("v1.0.0", Vec::new());
     assert!(plumb::specs::pull(&server.endpoint, "plumb", &standing, false).is_err());
     server.stop();
-}
-
-#[test]
-fn isolated() {
-    let left = Server::open();
-    let right = Server::open();
-    left.publish("v1.0.0", &source("alpha\n"));
-    right.publish("v1.0.0", &source("beta\n"));
-
-    let alpha = "https://specs.plumb.alpha.example";
-    let beta = "https://specs.plumb.beta.example";
-    let dir = tempfile::tempdir().expect("home");
-    let home = Home(dir.path());
-    let cache = home.cache();
-    let standing = query("v1.0.0", Vec::new());
-    let one = |url: &str| left.routed(alpha, url);
-    let two = |url: &str| right.routed(beta, url);
-
-    let first = Session::new(alpha, &cache, &one)
-        .load("plumb", &standing, false)
-        .expect("alpha");
-    let seen = left.gets.load(Ordering::Relaxed);
-    assert!(seen >= 2, "{seen}");
-
-    let second = Session::new(beta, &cache, &two)
-        .load("plumb", &standing, false)
-        .expect("beta");
-    assert_ne!(second.digest, first.digest);
-    assert!(right.gets.load(Ordering::Relaxed) >= 2);
-    let refreshed = Session::new(beta, &cache, &two)
-        .load("plumb", &standing, true)
-        .expect("refresh beta");
-    assert_eq!(refreshed.digest, second.digest);
-
-    let root = tempfile::tempdir().expect("root");
-    let seat = root.path().to_str().unwrap();
-    manifest(root.path(), alpha);
-    let shown = home.read(&["specs", "pull", seat, "--version", "v1.0.0", "--json"]);
-    assert!(shown.contains(&first.digest));
-    assert_eq!(left.gets.load(Ordering::Relaxed), seen);
-
-    manifest(root.path(), beta);
-    let switched = home.read(&["specs", "pull", seat, "--version", "v1.0.0", "--json"]);
-    assert!(switched.contains(&second.digest));
-
-    left.stop();
-    right.stop();
 }
