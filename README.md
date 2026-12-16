@@ -24,3 +24,27 @@ The command reads each supplied repository's staged Simplex manifests and checks
 affected Lemmas in dependency order, up to three hops. Compatible requirements
 resolve to the highest requested patch. The report identifies each consumer by
 its exact coordinate and stops at the first failed verification.
+
+## Release preflight
+
+Inspect the previous stable marker, minimum allowed next SemVer marker, seal
+evolution, and any specification fold floor in temporary storage without writing
+tags, refs, or working-tree files:
+
+```sh
+plumb release preflight --json
+```
+
+Pass `--target <MARKER>` to validate a proposed release marker before folding
+specifications or opening a release branch.
+
+## Managed Depot skills
+
+Install, upgrade, inspect, stage, list, or uninstall marker-bound Wharf Depot
+skill briefs across discovered agent seats. `--product` defaults to `plumb` and
+keeps foreign product ledgers isolated under `<PLUMB_HOME>/state/skills/<product>.json`:
+
+```sh
+plumb skill install --product simplex
+plumb skill --product simplex status --json
+```
