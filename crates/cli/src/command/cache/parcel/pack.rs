@@ -26,6 +26,7 @@ pub(super) fn write(path: &Path, plan: Plan) -> Result<Receipt, String> {
             cargo: plan.cargo.is_some(),
             compiler: false,
             timing: false,
+            specs: false,
             times: BTreeMap::new(),
         },
     };
@@ -44,7 +45,15 @@ pub(super) fn write(path: &Path, plan: Plan) -> Result<Receipt, String> {
         }
         writer.manifest.compiler = writer.manifest.times.len() != before;
     }
-    if !writer.manifest.cargo && !writer.manifest.compiler {
+    if let Some(root) = plan.specs {
+        let before = writer.manifest.times.len();
+        let blobs = root.join("blob");
+        if blobs.is_dir() {
+            writer.append(&blobs, Path::new("specs/blob"))?;
+        }
+        writer.manifest.specs = writer.manifest.times.len() != before;
+    }
+    if !writer.manifest.cargo && !writer.manifest.compiler && !writer.manifest.specs {
         return Ok(Receipt::default());
     }
     if let Some(root) = plan.timing {
@@ -57,6 +66,7 @@ pub(super) fn write(path: &Path, plan: Plan) -> Result<Receipt, String> {
     let receipt = Receipt {
         cargo: writer.manifest.cargo,
         compiler: writer.manifest.compiler,
+        specs: writer.manifest.specs,
     };
     writer.finish(path)?;
     Ok(receipt)

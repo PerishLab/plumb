@@ -1,3 +1,4 @@
+use super::super::baseline;
 use super::super::runtime::{Controls, Fault, changed};
 pub(super) use super::super::world::Binding;
 use super::cargo::Lease;
@@ -187,7 +188,11 @@ impl Attempt<'_> {
     }
 
     fn verify(&self, index: &Index, prepared: &Prepared) -> Result<Option<String>, String> {
-        let pending = prepared.checks.iter().filter(|check| !self.reused(check));
+        let baseline = baseline::load(self.proof.root, self.proof.latest, prepared);
+        let pending = prepared
+            .checks
+            .iter()
+            .filter(|check| !self.reused(check, baseline.as_ref()));
         let mut pending = pending.collect::<Vec<_>>();
         pending.sort_by_key(|check| check.proof.name != "guard/ectropy");
         if pending.is_empty() {
@@ -221,18 +226,18 @@ impl Attempt<'_> {
         Ok(failure)
     }
 
-    fn reused(&self, check: &Check) -> bool {
-        if !cache::contains(&check.proof) {
-            return false;
+    fn reused(&self, check: &Check, baseline: Option<&baseline::Admitted>) -> bool {
+        if cache::contains(&check.proof) {
+            if self.restarted {
+                eprintln!("guard reused {}", check.proof.name);
+            }
+            crate::diagnostic::event(
+                "action.reused",
+                || serde_json::json!({"action":check.proof}),
+            );
+            return true;
         }
-        if self.restarted {
-            eprintln!("guard reused {}", check.proof.name);
-        }
-        crate::diagnostic::event(
-            "action.reused",
-            || serde_json::json!({"action":check.proof}),
-        );
-        true
+        baseline.is_some_and(|held| held.admit(check))
     }
 
     fn execute(&self, index: &Index, pending: Vec<&Check>) -> Result<Option<String>, String> {

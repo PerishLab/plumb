@@ -14,11 +14,12 @@ const SCHEMA: &str = "plumb.guard-parcel/v1";
 pub(super) struct Receipt {
     pub cargo: bool,
     pub compiler: bool,
+    pub specs: bool,
 }
 
 impl Receipt {
     pub fn any(&self) -> bool {
-        self.cargo || self.compiler
+        self.cargo || self.compiler || self.specs
     }
 }
 
@@ -27,6 +28,7 @@ pub(super) struct Plan {
     pub cargo: Option<PathBuf>,
     pub compiler: Option<PathBuf>,
     pub timing: Option<PathBuf>,
+    pub specs: Option<PathBuf>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -38,6 +40,8 @@ pub(super) struct Manifest {
     pub compiler: bool,
     #[serde(default)]
     pub timing: bool,
+    #[serde(default)]
+    pub specs: bool,
     times: BTreeMap<String, Stamp>,
 }
 

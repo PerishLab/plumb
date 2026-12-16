@@ -1,5 +1,5 @@
 #[path = "wharf.rs"]
-mod wharf;
+pub(super) mod wharf;
 use serde_json::Value;
 use sha2::Digest;
 use std::process::{Command, Output};

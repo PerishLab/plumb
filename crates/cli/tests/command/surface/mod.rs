@@ -1,5 +1,6 @@
 mod cache;
 mod instance;
+mod simplex;
 
 use std::process::Command;
 

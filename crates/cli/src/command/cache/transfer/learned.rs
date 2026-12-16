@@ -26,6 +26,8 @@ fn history() {
         parcel: &parcel,
         family: "world;",
         identity: "world;producer",
+        cargo: true,
+        specs: false,
     }
     .run(Action::Save)
     .unwrap();
@@ -40,6 +42,8 @@ fn history() {
         parcel: &parcel,
         family: "world;",
         identity: "world;other",
+        cargo: true,
+        specs: false,
     }
     .run(Action::Restore { fetch: false })
     .unwrap();

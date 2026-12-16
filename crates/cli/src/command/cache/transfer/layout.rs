@@ -58,3 +58,39 @@ fn reasons() {
     );
     assert!(!Hint::ready(root.path(), &context).unwrap());
 }
+
+#[test]
+fn baseline() {
+    use crate::command::cache::transport::baseline;
+    use std::collections::BTreeSet;
+    use std::io::Write as _;
+
+    let zipped = |entries: &[(&str, &[u8])]| {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let mut zip = zip::ZipWriter::new(file.reopen().unwrap());
+        let opt = zip::write::SimpleFileOptions::default();
+        for (name, body) in entries {
+            zip.start_file(*name, opt).unwrap();
+            zip.write_all(body).unwrap();
+        }
+        zip.finish().unwrap();
+        let sha = format!(
+            "sha256:{}",
+            plumb::depot::sha(&std::fs::read(file.path()).unwrap())
+        );
+        (file, sha)
+    };
+    let trees = BTreeSet::from(["a".repeat(40)]);
+    assert!(baseline::admitted(&trees, &"a".repeat(40)));
+    assert!(!baseline::admitted(&trees, &"b".repeat(40)));
+    let (ok, sha) = zipped(&[("guard-runtime.json", b"{}")]);
+    assert_eq!(baseline::extract(ok.path(), &sha).unwrap(), b"{}");
+    assert!(baseline::extract(ok.path(), &format!("sha256:{}", "0".repeat(64))).is_err());
+    for bad in [
+        &[("a.json", b"{}".as_slice()), ("b.json", b"{}")][..],
+        &[("../escape.json", b"{}".as_slice())][..],
+    ] {
+        let (zip, sha) = zipped(bad);
+        assert!(baseline::extract(zip.path(), &sha).is_err());
+    }
+}

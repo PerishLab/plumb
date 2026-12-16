@@ -9,6 +9,7 @@ pub(super) struct Preparation {
     pub tools: Vec<String>,
     pub manifest: Option<String>,
     pub paths: Vec<String>,
+    pub wildcard: bool,
 }
 
 pub(super) struct Catalog<'a> {
@@ -57,6 +58,8 @@ impl Catalog<'_> {
             }
             let input = tree.digest(key);
             let matched = tree.selection(&key.paths);
+            let wildcard = key.paths.iter().any(|path| path == "*")
+                || key.roots.iter().any(|root| root == "*");
             checks.push(Preparation {
                 probes: held.probes(&name)?,
                 tools: held.tools(&name)?,
@@ -65,6 +68,7 @@ impl Catalog<'_> {
                 commands,
                 manifest: manifest.clone(),
                 paths: matched.into_iter().map(|(path, _)| path.clone()).collect(),
+                wildcard,
             });
         }
         if checks.is_empty() {

@@ -44,6 +44,8 @@ fn foreign() {
         parcel: &parcel,
         family: "unused",
         identity: "unused",
+        cargo: true,
+        specs: false,
     };
     assert!(
         transfer
@@ -131,6 +133,7 @@ fn producers() {
             cargo: None,
             compiler: Some(compiler),
             timing: None,
+            specs: None,
         })
         .unwrap();
     for (name, family, identity) in [
@@ -148,6 +151,8 @@ fn producers() {
             parcel: &parcel,
             family,
             identity,
+            cargo: true,
+            specs: false,
         }
         .run(Action::Restore { fetch: false })
         .unwrap();
@@ -253,6 +258,8 @@ fn compiler() {
         parcel: &parcel,
         family: "world;",
         identity: "world;producer",
+        cargo: true,
+        specs: false,
     }
     .pack(skip)
     .unwrap();
