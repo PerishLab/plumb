@@ -12,13 +12,25 @@ pub(crate) use super::super::baseline::{Baseline, SCHEMA, path, read};
 
 const NAME: &str = "guard-runtime";
 const ARCHIVE: u64 = 8 * 1024 * 1024;
+const ATTEMPTS: usize = 3;
 
-pub(super) struct Claim<'a> {
+pub(in crate::command::cache) struct Claim<'a> {
     pub repository: &'a str,
     pub run: u64,
     pub attempt: u64,
+    pub event: &'a str,
     pub head: &'a str,
     pub tree: &'a str,
+    pub merged: Option<&'a Commit>,
+}
+
+pub(in crate::command::cache) struct Attempts(usize);
+
+struct Search<'a> {
+    client: &'a Client,
+    repo: &'a str,
+    trees: &'a BTreeSet<String>,
+    attempts: Attempts,
 }
 
 struct Source<'a>(&'a Path);
@@ -66,6 +78,12 @@ impl Source<'_> {
         let repo = provider::repository(self.0)?;
         let metadata: Repository = client.json(&format!("repos/{repo}"))?;
         let trees = provider::trees(self.0, &metadata.branch)?;
+        let mut search = Search {
+            client: &client,
+            repo: &repo,
+            trees: &trees,
+            attempts: Attempts::new(),
+        };
         for page in 1..=pages {
             let url = format!("repos/{repo}/actions/artifacts?name={NAME}&per_page=20&page={page}");
             let listing: Listing = match client.json(&url) {
@@ -74,7 +92,7 @@ impl Source<'_> {
                 Err(error) => return Err(error),
             };
             let count = listing.artifacts.len();
-            if let Some(found) = scan(&client, &repo, &trees, listing.artifacts) {
+            if let Some(found) = search.scan(listing.artifacts) {
                 return Ok(found);
             }
             if count < 20 {
@@ -85,73 +103,115 @@ impl Source<'_> {
     }
 }
 
-fn scan(
-    client: &Client,
-    repo: &str,
-    trees: &BTreeSet<String>,
-    artifacts: Vec<Artifact>,
-) -> Option<Option<Baseline>> {
-    for artifact in artifacts {
-        match inspect(client, repo, trees, &artifact) {
-            Ok(Some(baseline)) => return Some(Some(baseline)),
-            Ok(None) => {}
-            Err(error) if provider::exhausted(&error) => return Some(None),
-            Err(error) => crate::diagnostic::event(
-                "runtime.baseline.skip",
-                || serde_json::json!({"artifact": artifact.id, "error": error}),
-            ),
-        }
+impl Attempts {
+    pub(in crate::command::cache) fn new() -> Self {
+        Self(0)
     }
-    None
+
+    pub(in crate::command::cache) fn skip(
+        &mut self,
+        id: u64,
+        error: &str,
+    ) -> Option<Option<Baseline>> {
+        if provider::exhausted(error) {
+            return Some(None);
+        }
+        crate::diagnostic::event(
+            "runtime.baseline.skip",
+            || serde_json::json!({"artifact": id, "error": error}),
+        );
+        self.0 += 1;
+        (self.0 >= ATTEMPTS).then_some(None)
+    }
 }
 
-fn inspect(
-    client: &Client,
-    repo: &str,
-    trees: &BTreeSet<String>,
-    artifact: &Artifact,
-) -> Result<Option<Baseline>, String> {
-    let Some(expected) = eligible(artifact) else {
-        return Ok(None);
-    };
-    let Some(reference) = artifact.run.as_ref().filter(|run| run.id != 0) else {
-        return Ok(None);
-    };
-    let attempt = match reference.attempt.filter(|attempt| *attempt != 0) {
-        Some(attempt) => attempt,
-        None => {
-            let url = format!("repos/{repo}/actions/runs/{}", reference.id);
-            let summary: Run = client.json(&url)?;
-            if summary.attempt == 0 {
-                return Ok(None);
+impl Search<'_> {
+    fn scan(&mut self, artifacts: Vec<Artifact>) -> Option<Option<Baseline>> {
+        for artifact in artifacts {
+            match self.inspect(&artifact) {
+                Ok(Some(baseline)) => return Some(Some(baseline)),
+                Ok(None) => {}
+                Err(error) => {
+                    let done = self.attempts.skip(artifact.id, &error);
+                    if done.is_some() {
+                        return done;
+                    }
+                }
             }
-            summary.attempt
         }
-    };
-    let url = format!(
-        "repos/{repo}/actions/runs/{}/attempts/{attempt}",
-        reference.id
-    );
-    let run: Run = client.json(&url)?;
-    if !run.admitted(attempt) {
-        return Ok(None);
+        None
     }
-    let commit: Commit = client.json(&format!("repos/{repo}/git/commits/{}", run.head))?;
-    if !admitted(trees, &commit.tree.sha) {
-        return Ok(None);
+
+    fn inspect(&self, artifact: &Artifact) -> Result<Option<Baseline>, String> {
+        let Some(expected) = eligible(artifact) else {
+            return Ok(None);
+        };
+        let Some(reference) = artifact.run.as_ref().filter(|run| run.id != 0) else {
+            return Ok(None);
+        };
+        let attempt = self.attempt(reference.id, reference.attempt)?;
+        if attempt == 0 {
+            return Ok(None);
+        }
+        let url = format!(
+            "repos/{}/actions/runs/{}/attempts/{attempt}",
+            self.repo, reference.id
+        );
+        let run: Run = self.client.json(&url)?;
+        if !run.admitted(attempt) {
+            return Ok(None);
+        }
+        let commit: Commit = self
+            .client
+            .json(&format!("repos/{}/git/commits/{}", self.repo, run.head))?;
+        if commit.sha != run.head || !admitted(self.trees, &commit.tree.sha) {
+            return Ok(None);
+        }
+        let archive =
+            tempfile::NamedTempFile::new().map_err(|_| "cannot stage runtime baseline")?;
+        let zip = format!("repos/{}/actions/artifacts/{}/zip", self.repo, artifact.id);
+        self.client.download(&zip, archive.path(), artifact.size)?;
+        let raw = extract(archive.path(), expected)?;
+        let runtime = plumb::guard::Runtime::parse(&raw)?;
+        let merged = self.merged(&run, &commit.tree.sha, &runtime)?;
+        Claim {
+            repository: self.repo,
+            run: reference.id,
+            attempt,
+            event: &run.event,
+            head: &run.head,
+            tree: &commit.tree.sha,
+            merged: merged.as_ref(),
+        }
+        .verify(runtime)
+        .map(Some)
     }
-    let archive = tempfile::NamedTempFile::new().map_err(|_| "cannot stage runtime baseline")?;
-    let zip = format!("repos/{repo}/actions/artifacts/{}/zip", artifact.id);
-    client.download(&zip, archive.path(), artifact.size)?;
-    let raw = extract(archive.path(), expected)?;
-    let claim = Claim {
-        repository: repo,
-        run: reference.id,
-        attempt,
-        head: &run.head,
-        tree: &commit.tree.sha,
-    };
-    verify(claim, &raw).map(Some)
+
+    fn attempt(&self, id: u64, held: Option<u64>) -> Result<u64, String> {
+        if let Some(attempt) = held.filter(|attempt| *attempt != 0) {
+            return Ok(attempt);
+        }
+        let summary: Run = self
+            .client
+            .json(&format!("repos/{}/actions/runs/{id}", self.repo))?;
+        Ok(summary.attempt)
+    }
+
+    fn merged(
+        &self,
+        run: &Run,
+        tree: &str,
+        runtime: &plumb::guard::Runtime,
+    ) -> Result<Option<Commit>, String> {
+        if runtime.commit == run.head || run.event != "pull_request" {
+            return Ok(None);
+        }
+        if runtime.guard.tree != tree || runtime.guard.repository != self.repo {
+            return Ok(None);
+        }
+        let url = format!("repos/{}/git/commits/{}", self.repo, runtime.commit);
+        self.client.json(&url).map(Some)
+    }
 }
 
 pub(in crate::command::cache) fn admitted(trees: &BTreeSet<String>, tree: &str) -> bool {
@@ -201,25 +261,51 @@ pub(in crate::command::cache) fn extract(
     Ok(raw)
 }
 
-pub(super) fn verify(claim: Claim<'_>, raw: &[u8]) -> Result<Baseline, String> {
-    if claim.run == 0 || claim.attempt == 0 {
-        return Err("runtime baseline run identity is invalid".into());
+impl Claim<'_> {
+    pub(in crate::command::cache) fn verify(
+        &self,
+        runtime: plumb::guard::Runtime,
+    ) -> Result<Baseline, String> {
+        if self.run == 0 || self.attempt == 0 {
+            return Err("runtime baseline run identity is invalid".into());
+        }
+        if !self.matched(&runtime.commit)
+            || runtime.guard.tree != self.tree
+            || runtime.guard.repository != self.repository
+        {
+            return Err("runtime baseline disagrees with workflow run".into());
+        }
+        Ok(Baseline {
+            schema: Some(SCHEMA.into()),
+            repository: self.repository.into(),
+            run: self.run,
+            attempt: self.attempt,
+            tree: self.tree.into(),
+            commit: runtime.commit,
+            guard: runtime.guard,
+            digest: runtime.digest,
+        })
     }
-    let runtime = plumb::guard::Runtime::parse(raw)?;
-    if runtime.commit != claim.head
-        || runtime.guard.tree != claim.tree
-        || runtime.guard.repository != claim.repository
-    {
-        return Err("runtime baseline disagrees with workflow run".into());
+
+    fn matched(&self, commit: &str) -> bool {
+        if commit == self.head {
+            return true;
+        }
+        self.event == "pull_request"
+            && self
+                .merged
+                .is_some_and(|merged| merged.synthetic(commit, self.tree, self.head))
     }
-    Ok(Baseline {
-        schema: Some(SCHEMA.into()),
-        repository: claim.repository.into(),
-        run: claim.run,
-        attempt: claim.attempt,
-        tree: claim.tree.into(),
-        commit: runtime.commit,
-        guard: runtime.guard,
-        digest: runtime.digest,
-    })
+}
+
+impl Commit {
+    fn synthetic(&self, commit: &str, tree: &str, head: &str) -> bool {
+        if self.sha != commit || self.tree.sha != tree {
+            return false;
+        }
+        matches!(
+            self.parents.as_slice(),
+            [base, tip] if base.sha != head && tip.sha == head
+        )
+    }
 }
