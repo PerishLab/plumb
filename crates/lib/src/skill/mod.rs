@@ -11,7 +11,7 @@ mod survey;
 
 pub use agent::Seat;
 pub(crate) use fetch::sealed;
-pub use fetch::stamp;
+pub use fetch::{stamp, valid};
 pub use source::Depot;
 use state::Ledger;
 pub use state::Record;

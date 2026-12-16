@@ -1,3 +1,6 @@
+mod fixture;
+mod foreign;
+
 use plumb::skill::{Ask, Error, Kit};
 use std::fs;
 use std::io::{Read, Write};

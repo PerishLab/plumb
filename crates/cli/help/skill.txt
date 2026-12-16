@@ -1,0 +1,22 @@
+Install, inspect, stage, upgrade, list, and remove Wharf Depot skill briefs.
+
+Pass --product <PRODUCT> (default: plumb) in either position to manage another
+first-party product's skill brief. Product names must be canonical lowercase
+namespaces matching ^[a-z][a-z0-9-]*$.
+
+Ledger isolation keeps products independent: plumb tracks its managed seats in
+<PLUMB_HOME>/state/skills.json, while every other product keeps an isolated
+ledger at <PLUMB_HOME>/state/skills/<product>.json. Both list and uninstall
+operate offline against the selected product's ledger and discovered agent
+seats without contacting any remote authority or invoking the product binary.
+
+For plumb, managed commands bind to the running binary's release version. For
+any other product, --version <MARKER> selects that exact marker directly from
+the product's Wharf Depot generation, and stage always requires an explicit
+non-stable --channel and --version. When --version is omitted on install,
+upgrade, or status for another product, plumb probes <product> --version on
+PATH and fails closed if the binary exits non-zero or reports an unparseable or
+out-of-channel version. Only when <product> is absent from PATH does plumb fall
+back to reading the product's release authority channel pointer
+(https://releases.<product>.perish.uk/v1/channels/<channel>.json) before
+fetching the verified skill generation from Wharf Depot.

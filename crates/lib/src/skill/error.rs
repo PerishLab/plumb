@@ -21,6 +21,8 @@ pub enum Error {
     Bare,
     Named(PathBuf),
     Occupied(PathBuf),
+    Product(String),
+    Probe(String, String),
 }
 
 impl std::fmt::Display for Error {
@@ -57,6 +59,8 @@ impl std::fmt::Display for Error {
             Self::Occupied(path) => {
                 write!(f, "staging path must not exist: {}", path.display())
             }
+            Self::Product(product) => write!(f, "invalid product namespace: {product}"),
+            Self::Probe(product, why) => write!(f, "cannot probe {product} version: {why}"),
         }
     }
 }
