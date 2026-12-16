@@ -63,3 +63,8 @@ plumb cache transport --json --save .
 When read-only Actions credentials are present, `--restore --fetch` also stages
 the newest accepted default-branch `guard-runtime` baseline so full remote Guard
 can reuse unchanged non-wildcard actions without trusting local commit proofs.
+Baseline lookup admits only workflow runs whose head tree already appears in
+fetched default-branch history, verifies either a direct head match or a
+two-parent GitHub `pull_request` merge commit with identical tree and
+`[base, head]` ancestry, and stops scanning after three rejected artifact
+candidates.
