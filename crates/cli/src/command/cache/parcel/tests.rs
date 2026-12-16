@@ -32,6 +32,7 @@ fn timestamps() {
             cargo: Some(cargo),
             compiler: None,
             timing: None,
+            specs: None,
         })
         .unwrap();
     assert!(receipt.cargo);
@@ -62,6 +63,7 @@ fn empty() {
             cargo: None,
             compiler: Some(compiler),
             timing: None,
+            specs: None,
         })
         .unwrap();
     assert!(!receipt.any());
@@ -103,6 +105,7 @@ fn timing() {
             cargo: None,
             compiler: Some(compiler),
             timing: Some(timing.clone()),
+            specs: None,
         })
         .unwrap();
     assert!(receipt.compiler);
@@ -119,6 +122,7 @@ fn timing() {
             cargo: None,
             compiler: None,
             timing: Some(timing),
+            specs: None,
         })
         .unwrap();
     assert!(!receipt.any());

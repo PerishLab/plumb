@@ -5,8 +5,10 @@ use super::transport::{
     target::{NAMES, Target},
 };
 use crate::command::guard::precommit::cargo::Lease;
+use copy::Copy;
 use std::path::{Path, PathBuf};
 
+#[derive(Clone, Copy)]
 pub(super) enum Action {
     Inspect,
     Restore { fetch: bool },
@@ -20,6 +22,8 @@ pub(super) struct Transfer<'a> {
     pub parcel: &'a Path,
     pub family: &'a str,
     pub identity: &'a str,
+    pub cargo: bool,
+    pub specs: bool,
 }
 
 impl Transfer<'_> {
@@ -48,7 +52,12 @@ impl Transfer<'_> {
 
     fn fetch(&self, fetch: bool) -> Result<Receipt, String> {
         let receipt = self.restore()?;
-        if receipt.cargo || !fetch {
+        let satisfied = if self.cargo {
+            receipt.cargo
+        } else {
+            receipt.specs
+        };
+        if satisfied || !fetch {
             return Ok(receipt);
         }
         let budget = budget::budget()?;
@@ -85,33 +94,46 @@ impl Transfer<'_> {
     }
 
     fn pack(&self, skip: Option<native::Skip>) -> Result<Receipt, String> {
-        let lease = Lease::new(self.root)?;
-        let reason = match self.context {
-            None => Some("context-missing"),
-            Some(_) if skip.is_some() => Some("skipped"),
-            Some(context) => match Hint::refusal(&lease.root, context)? {
-                None if Target(&lease.root).seal()?.links != 0 => Some("links"),
-                refusal => refusal,
-            },
+        let lease = self.cargo.then(|| Lease::new(self.root)).transpose()?;
+        let (cargo, compiler, timing) = if let Some(lease) = lease.as_ref() {
+            let reason = match self.context {
+                None => Some("context-missing"),
+                Some(_) if skip.is_some() => Some("skipped"),
+                Some(context) => match Hint::refusal(&lease.root, context)? {
+                    None if Target(&lease.root).seal()?.links != 0 => Some("links"),
+                    refusal => refusal,
+                },
+            };
+            crate::diagnostic::event(
+                "material.native",
+                || serde_json::json!({"packed":reason.is_none(),"reason":reason}),
+            );
+            let cargo = reason.is_none().then(|| lease.root.clone());
+            if let Some(skip) = skip.filter(|_| self.context.is_some()) {
+                skip.report();
+            }
+            let compiler = self.home.join("cache/compiler");
+            let compiler = (compiler.is_dir() && std::env::var_os("SCCACHE_DIR").is_none())
+                .then_some(compiler);
+            let timing = Some(self.timing()).filter(|path| path.is_dir());
+            (cargo, compiler, timing)
+        } else {
+            (None, None, None)
         };
-        crate::diagnostic::event(
-            "material.native",
-            || serde_json::json!({"packed":reason.is_none(),"reason":reason}),
-        );
-        let cargo = reason.is_none().then(|| lease.root.clone());
-        if let Some(skip) = skip.filter(|_| self.context.is_some()) {
-            skip.report();
-        }
-        let compiler = self.home.join("cache/compiler");
-        let compiler =
-            (compiler.is_dir() && std::env::var_os("SCCACHE_DIR").is_none()).then_some(compiler);
-        let timing = Some(self.timing()).filter(|path| path.is_dir());
-        Parcel(self.parcel).write(Plan {
+        let specs = self
+            .specs
+            .then(|| plumb::specs::home().ok())
+            .flatten()
+            .filter(|path| path.is_dir());
+        let receipt = Parcel(self.parcel).write(Plan {
             identity: self.identity.into(),
             cargo,
             compiler,
             timing,
-        })
+            specs,
+        })?;
+        drop(lease);
+        Ok(receipt)
     }
 
     fn restore(&self) -> Result<Receipt, String> {
@@ -135,33 +157,47 @@ impl Transfer<'_> {
                 return Ok(Receipt::default());
             }
         };
-        let lease = Lease::new(self.root)?;
-        let cargo = if snapshot.manifest.identity == self.identity {
-            crate::diagnostic::measure("material.native", || self.native(&snapshot, &lease))?
-        } else {
-            crate::diagnostic::event(
-                "material.foreign",
-                || serde_json::json!({"producer":"other","cargo":snapshot.manifest.cargo}),
-            );
-            eprintln!(
-                "guard material: parcel from another producer; reusing compiler material only"
-            );
-            false
-        };
-        let compiler = if snapshot.manifest.compiler {
-            Copy {
-                source: snapshot.root.path().join("compiler"),
-                target: self.home.join("cache/compiler"),
+        let (cargo, compiler) = if self.cargo {
+            let lease = Lease::new(self.root)?;
+            let cargo = if snapshot.manifest.identity == self.identity {
+                crate::diagnostic::measure("material.native", || self.native(&snapshot, &lease))?
+            } else {
+                crate::diagnostic::event(
+                    "material.foreign",
+                    || serde_json::json!({"producer":"other","cargo":snapshot.manifest.cargo}),
+                );
+                eprintln!(
+                    "guard material: parcel from another producer; reusing compiler material only"
+                );
+                false
+            };
+            let compiler = if snapshot.manifest.compiler {
+                Copy {
+                    source: snapshot.root.path().join("compiler"),
+                    target: self.home.join("cache/compiler"),
+                }
+                .merge()?
+                    != 0
+            } else {
+                false
+            };
+            if snapshot.manifest.timing {
+                self.learn(&snapshot.root.path().join("timing"));
             }
-            .merge()?
-                != 0
+            (cargo, compiler)
+        } else {
+            (false, false)
+        };
+        let specs = if self.specs && snapshot.manifest.specs {
+            specs::restore(&snapshot.root.path().join("specs"))?
         } else {
             false
         };
-        if snapshot.manifest.timing {
-            self.learn(&snapshot.root.path().join("timing"));
-        }
-        Ok(Receipt { cargo, compiler })
+        Ok(Receipt {
+            cargo,
+            compiler,
+            specs,
+        })
     }
 
     fn timing(&self) -> PathBuf {
@@ -220,67 +256,15 @@ impl Transfer<'_> {
     }
 }
 
-struct Copy {
-    source: PathBuf,
-    target: PathBuf,
-}
-
-impl Copy {
-    fn merge(&self) -> Result<u64, String> {
-        if let Ok(metadata) = std::fs::symlink_metadata(&self.target)
-            && (!metadata.is_dir() || metadata.file_type().is_symlink())
-        {
-            return Err("compiler transport refuses a foreign directory".into());
-        }
-        std::fs::create_dir_all(&self.target).map_err(|error| error.to_string())?;
-        let mut files = 0;
-        for entry in std::fs::read_dir(&self.source).map_err(|error| error.to_string())? {
-            let entry = entry.map_err(|error| error.to_string())?;
-            let source = entry.path();
-            let target = self.target.join(entry.file_name());
-            let metadata = entry.file_type().map_err(|error| error.to_string())?;
-            if metadata.is_dir() {
-                files += Copy { source, target }.merge()?;
-            } else if metadata.is_file() {
-                files += self.file(&source, &target)?;
-            } else {
-                return Err("compiler transport contains an unsupported file".into());
-            }
-        }
-        Ok(files)
-    }
-
-    fn file(&self, source: &Path, target: &Path) -> Result<u64, String> {
-        if let Ok(metadata) = std::fs::symlink_metadata(target) {
-            if !metadata.is_file() || metadata.file_type().is_symlink() {
-                return Err("compiler transport refuses a foreign entry".into());
-            }
-            return Ok(0);
-        }
-        match std::fs::hard_link(source, target) {
-            Ok(()) => return Ok(1),
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => return Ok(0),
-            Err(_) => {}
-        }
-        let mut file =
-            tempfile::NamedTempFile::new_in(&self.target).map_err(|error| error.to_string())?;
-        let mut input = std::fs::File::open(source).map_err(|error| error.to_string())?;
-        std::io::copy(&mut input, &mut file).map_err(|error| error.to_string())?;
-        match file.persist_noclobber(target) {
-            Ok(_) => Ok(1),
-            Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => Ok(0),
-            Err(error) => Err(error.error.to_string()),
-        }
-    }
-}
-
-mod budget;
+pub(in crate::command::cache) mod budget;
+mod copy;
 #[cfg(test)]
 mod layout;
 #[cfg(test)]
 mod learned;
 mod native;
-mod scan;
+pub(in crate::command::cache) mod scan;
+mod specs;
 #[cfg(test)]
 mod tests;
 pub(in crate::command::cache) mod watch;

@@ -23,6 +23,8 @@ pub(super) struct Artifact {
 #[derive(Deserialize)]
 pub(super) struct Reference {
     pub id: u64,
+    #[serde(default, rename = "run_attempt")]
+    pub attempt: Option<u64>,
 }
 
 pub(super) struct Slot {

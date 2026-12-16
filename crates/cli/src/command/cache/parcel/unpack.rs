@@ -99,7 +99,7 @@ fn validate(name: &Path) -> Result<(), String> {
     if name == Path::new("manifest.json") {
         return Ok(());
     }
-    if !["cargo", "compiler", "timing"]
+    if !["cargo", "compiler", "timing", "specs"]
         .iter()
         .any(|member| name.starts_with(member))
     {

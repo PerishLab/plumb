@@ -1,3 +1,4 @@
+pub(crate) mod baseline;
 mod bucket;
 mod graph;
 mod parcel;

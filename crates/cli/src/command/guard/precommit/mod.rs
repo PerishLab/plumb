@@ -8,7 +8,7 @@ pub(crate) mod hook;
 mod probe;
 mod suite;
 pub(crate) mod tree;
-mod world;
+pub(super) mod world;
 
 use plumb::boundary::{Refusal, Report, Request};
 use serde::Serialize;

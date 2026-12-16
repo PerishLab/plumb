@@ -5,7 +5,7 @@ use crate::command::cache::transport::Carrier;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub(super) struct Check {
+pub(in crate::command::guard) struct Check {
     pub proof: plumb::guard::Action,
     pub commands: Vec<Vec<String>>,
     pub exclusions: Vec<String>,
@@ -14,9 +14,10 @@ pub(super) struct Check {
     pub protection: Option<crate::execution::lock::Protection>,
     pub brand: Option<crate::consumption::brand::Prepared>,
     pub specs: Option<BTreeMap<String, Vec<u8>>>,
+    pub wildcard: bool,
 }
 
-pub(super) struct Prepared {
+pub(in crate::command::guard) struct Prepared {
     pub checks: Vec<Check>,
     pub resolution: Option<plumb::packages::Resolution>,
     pub depot: String,
@@ -26,7 +27,7 @@ pub(super) struct Prepared {
 }
 
 impl Prepared {
-    pub fn new(
+    pub(super) fn new(
         root: &Path,
         index: &Index,
         selection: Selection,
@@ -163,6 +164,7 @@ impl Prepared {
                 commands: item.commands,
                 exclusions,
                 execution: Some(std::sync::Arc::new(execution)),
+                wildcard: item.wildcard,
             };
             super::cargo::register(&mut checks, protection.as_ref(), &depot, check)?;
         }

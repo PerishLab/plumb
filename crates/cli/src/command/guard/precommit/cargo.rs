@@ -107,6 +107,7 @@ pub(super) fn register(
                 protection: Some(protection.clone()),
                 brand: None,
                 specs: None,
+                wildcard: false,
             })
         })
         .transpose()?;

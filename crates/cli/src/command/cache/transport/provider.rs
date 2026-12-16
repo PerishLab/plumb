@@ -6,9 +6,9 @@ use std::path::Path;
 use std::time::Duration;
 
 #[derive(Deserialize)]
-struct Repository {
+pub(super) struct Repository {
     #[serde(rename = "default_branch")]
-    branch: String,
+    pub branch: String,
 }
 
 #[derive(Deserialize)]
@@ -31,13 +31,13 @@ pub(super) struct Request {
 }
 
 #[derive(Deserialize)]
-struct Commit {
-    tree: Blob,
+pub(super) struct Commit {
+    pub tree: Blob,
 }
 
 #[derive(Deserialize)]
-struct Blob {
-    sha: String,
+pub(super) struct Blob {
+    pub sha: String,
 }
 
 pub(crate) struct Lookup<'a> {
@@ -117,7 +117,7 @@ fn artifacts(client: &Client, repository: &str, page: u64) -> Result<Listing, St
     ))
 }
 
-fn exhausted(error: &str) -> bool {
+pub(super) fn exhausted(error: &str) -> bool {
     error.contains("exceeded its") && error.contains("budget")
 }
 
@@ -236,7 +236,7 @@ fn linked(client: &Client, repository: &str, head: &str) -> Result<Vec<u64>, Str
         .collect())
 }
 
-fn repository(root: &Path) -> Result<String, String> {
+pub(super) fn repository(root: &Path) -> Result<String, String> {
     let output = plumb::config::detached("git")
         .arg("-C")
         .arg(root)
@@ -266,7 +266,7 @@ fn repository(root: &Path) -> Result<String, String> {
     Ok(path.into())
 }
 
-fn trees(root: &Path, branch: &str) -> Result<BTreeSet<String>, String> {
+pub(super) fn trees(root: &Path, branch: &str) -> Result<BTreeSet<String>, String> {
     let reference = format!("refs/remotes/origin/{branch}");
     let output = plumb::config::detached("git")
         .arg("-C")

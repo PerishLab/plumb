@@ -1,3 +1,4 @@
+mod baseline;
 pub(crate) mod changelog;
 pub mod cookbook;
 pub mod land;

@@ -1,12 +1,14 @@
 use super::{Scope, reference, review::Declaration};
 use plumb::config::Execution;
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 #[derive(Clone)]
 pub(crate) struct Protection {
     scope: Scope,
     policy: String,
+    ectropy: String,
 }
 
 impl Protection {
@@ -34,10 +36,25 @@ impl Protection {
             );
         }
         let policy = Self::policy(root)?;
+        let (_, manifest) = reference::file(root, "plumb.toml")?;
         let tree = plumb::guard::tree(root)?;
-        let bytes = serde_json::to_vec(&serde_json::json!({"schema":"plumb.lock-protection/v1", "tree":tree, "declaration":declaration, "ectropy":policy})).map_err(|error| error.to_string())?;
+        let bytes = serde_json::to_vec(&serde_json::json!({
+            "schema": "plumb.lock-protection/v2",
+            "plumb": manifest,
+            "declaration": declaration,
+            "ectropy": policy
+        }))
+        .map_err(|error| error.to_string())?;
+        let bound = format!("{:x}", Sha256::digest(bytes));
+        let full = serde_json::to_vec(&serde_json::json!({
+            "schema": "plumb.lock-protection/v1",
+            "tree": tree,
+            "policy": bound
+        }))
+        .map_err(|error| error.to_string())?;
         Ok(Some(Self {
-            policy: format!("{:x}", Sha256::digest(bytes)),
+            policy: bound,
+            ectropy: format!("{:x}", Sha256::digest(full)),
             scope: Scope {
                 all: false,
                 source: tree.clone(),
@@ -48,10 +65,12 @@ impl Protection {
     }
 
     pub(crate) fn bind(&self, name: &str, input: &str) -> String {
-        if !matches!(name, "guard/lock" | "guard/ectropy") {
-            return input.into();
-        }
-        let bytes = serde_json::to_vec(&(input, &self.policy)).expect("lock policy serializes");
+        let bound = match name {
+            "guard/lock" => &self.policy,
+            "guard/ectropy" => &self.ectropy,
+            _ => return input.into(),
+        };
+        let bytes = serde_json::to_vec(&(input, bound)).expect("lock policy serializes");
         format!("{:x}", Sha256::digest(bytes))
     }
 
@@ -89,6 +108,7 @@ impl Protection {
         };
         let (_, digest) = reference::file(root, source)?;
         let mut found = false;
+        let mut grants = BTreeMap::new();
         for (name, paths) in ["grant", "ban"].into_iter().flat_map(|name| {
             document
                 .get(name)
@@ -108,7 +128,8 @@ impl Protection {
             for path in paths {
                 let path = path.as_str().ok_or("lock syntax path is not a string")?;
                 if name == "grant" {
-                    Self::grant(root, path)?;
+                    let (file, sha) = Self::grant(root, path)?;
+                    grants.insert(file, sha);
                 }
             }
             found = true;
@@ -116,18 +137,20 @@ impl Protection {
         if !found {
             return Err("lock protection requires explicit Ectropy lock grant/ban policy".into());
         }
-        Ok(digest)
+        let bytes =
+            serde_json::to_vec(&(source, digest, grants)).map_err(|error| error.to_string())?;
+        Ok(format!("{:x}", Sha256::digest(bytes)))
     }
 
-    fn grant(root: &Path, path: &str) -> Result<(), String> {
-        let (name, _) = reference::file(root, path)?;
+    fn grant(root: &Path, path: &str) -> Result<(String, String), String> {
+        let (name, digest) = reference::file(root, path)?;
         if name != path || path.contains(['*', '?', '[', ']', '\\']) {
             return Err(
                 "lock grants require exact tracked regular files, never path-wide exemptions"
                     .into(),
             );
         }
-        Ok(())
+        Ok((name, digest))
     }
 }
 

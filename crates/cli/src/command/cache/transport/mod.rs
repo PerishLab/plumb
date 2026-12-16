@@ -1,4 +1,5 @@
 mod artifact;
+pub(crate) mod baseline;
 pub(super) mod carrier;
 pub(super) mod inputs;
 pub(super) mod provider;
@@ -103,11 +104,9 @@ fn report(root: &Path, action: Action) -> Result<Report, String> {
     let tree = plumb::guard::tree(root)?;
     let home = super::home()?;
     let bucket = crate::command::guard::precommit::cargo::seat(root, &tree)?;
-    let context = bucket
-        .as_ref()
-        .map(|_| Carrier::read(root))
-        .transpose()?
-        .flatten();
+    let specs = simplex(root, &tree)?;
+    let active = bucket.is_some() || specs;
+    let context = active.then(|| Carrier::read(root)).transpose()?.flatten();
     let repository = crate::command::guard::precommit::cargo::identity(root)?;
     let platform = plumb::config::platform();
     let world = World {
@@ -137,7 +136,7 @@ fn report(root: &Path, action: Action) -> Result<Report, String> {
         .join("material.tar.zst");
     let mut paths = Vec::new();
     let mut receipt = Receipt::default();
-    if bucket.is_some() {
+    if active {
         paths.push(parcel.clone());
         receipt = Transfer {
             root,
@@ -146,12 +145,17 @@ fn report(root: &Path, action: Action) -> Result<Report, String> {
             parcel: &parcel,
             family: &family,
             identity: &restore,
+            cargo: bucket.is_some(),
+            specs,
         }
         .run(action)?;
     }
+    if matches!(action, Action::Restore { fetch: true }) {
+        baseline::stage(root, &home);
+    }
     crate::diagnostic::event("material.receipt", || {
         serde_json::json!({
-            "cargo":receipt.cargo,"compiler":receipt.compiler,
+            "cargo":receipt.cargo,"compiler":receipt.compiler,"specs":receipt.specs,
             "bytes":std::fs::metadata(&parcel).ok().map(|metadata|metadata.len()),
             "avoided_rebuild":null
         })
@@ -166,6 +170,15 @@ fn report(root: &Path, action: Action) -> Result<Report, String> {
         populated: receipt.any(),
         receipt,
     })
+}
+
+fn simplex(root: &Path, tree: &str) -> Result<bool, String> {
+    let listed = crate::command::guard::precommit::tree::git(
+        root,
+        &["ls-tree", "--name-only", tree, "--", "simplex.toml"],
+        "read the staged tree",
+    )?;
+    Ok(!listed.is_empty())
 }
 
 fn digest<T: Serialize>(value: &T) -> Result<String, String> {

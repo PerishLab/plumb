@@ -1,6 +1,8 @@
 mod admission;
 mod fixture;
+mod narrow;
 mod order;
+mod reuse;
 
 use fixture::{Fixture, action, rejected, success};
 
@@ -56,9 +58,11 @@ fn protection() {
     fixture.git(&["add", "."]);
     let changed = success(fixture.run());
     assert_eq!(action(&first, "guard/rust"), action(&changed, "guard/rust"));
-    for name in ["guard/lock", "guard/ectropy"] {
-        assert_ne!(action(&first, name), action(&changed, name));
-    }
+    assert_eq!(action(&first, "guard/lock"), action(&changed, "guard/lock"));
+    assert_ne!(
+        action(&first, "guard/ectropy"),
+        action(&changed, "guard/ectropy")
+    );
     assert_eq!(fixture.calls(), baseline + 2);
     let restored = success(fixture.run());
     assert_eq!(changed, restored);
