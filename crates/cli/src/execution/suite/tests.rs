@@ -1,3 +1,5 @@
+mod failure;
+
 use super::model::Plan;
 use serde_json::{Value, json};
 use std::path::Path;

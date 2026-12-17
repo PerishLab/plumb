@@ -212,6 +212,21 @@ fn custom() {
 }
 
 #[test]
+fn failure() {
+    let fixture = Fixture::new();
+    fixture.single();
+    fixture.write(
+        "tests/probe.rs",
+        r#"#[test] fn probe(){ eprintln!("private test output"); std::process::exit(17); }"#,
+    );
+    fixture.lock();
+    assert_eq!(
+        fixture.run().unwrap_err(),
+        "test programs failed: lifetime:probe (exit 17)"
+    );
+}
+
+#[test]
 #[cfg(target_os = "linux")]
 fn libraries() {
     let fixture = Fixture::new();
