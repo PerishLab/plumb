@@ -13,12 +13,18 @@ pub(super) struct Check<'a> {
 
 struct Tree<'a>(&'a Path);
 
-pub(super) fn vet(dir: &Path) -> Result<(), String> {
-    Tree(dir).vet()
+#[derive(Default)]
+struct Files {
+    any: bool,
+    taxonomy: bool,
+}
+
+pub(super) fn vet(dir: &Path, product: &str) -> Result<(), String> {
+    Tree(dir).vet(product)
 }
 
 impl Tree<'_> {
-    fn vet(&self) -> Result<(), String> {
+    fn vet(&self, product: &str) -> Result<(), String> {
         let root = fs::symlink_metadata(self.0)
             .map_err(|error| format!("cannot inspect {}: {error}", self.0.display()))?;
         if root.file_type().is_symlink() || !root.file_type().is_dir() {
@@ -27,15 +33,21 @@ impl Tree<'_> {
                 self.0.display()
             ));
         }
-        let mut files = 0usize;
+        let mut files = Files::default();
         self.walk(self.0, &mut files)?;
-        if files == 0 {
+        if !files.any {
             return Err(format!("configuration {} holds no files", self.0.display()));
+        }
+        if product == "plumb" && !files.taxonomy {
+            return Err(format!(
+                "plumb configuration {} must contain rules/taxonomy.toml",
+                self.0.display()
+            ));
         }
         Ok(())
     }
 
-    fn walk(&self, at: &Path, files: &mut usize) -> Result<(), String> {
+    fn walk(&self, at: &Path, files: &mut Files) -> Result<(), String> {
         let mut entries = fs::read_dir(at)
             .map_err(|error| format!("cannot read {}: {error}", at.display()))?
             .collect::<Result<Vec<_>, _>>()
@@ -64,7 +76,8 @@ impl Tree<'_> {
             {
                 parse(&path, &name)?;
             }
-            *files += 1;
+            files.any = true;
+            files.taxonomy |= name == "rules/taxonomy.toml";
         }
         Ok(())
     }
@@ -176,13 +189,25 @@ mod tests {
     fn tree() {
         let fixture = tempfile::tempdir().expect("fixture");
         let root = fixture.path();
-        assert!(vet(root).expect_err("empty").contains("no files"));
+        assert!(vet(root, "plumb").expect_err("empty").contains("no files"));
         let nested = root.join("rules");
         std::fs::create_dir(&nested).expect("dir");
-        std::fs::write(nested.join("catalog.toml"), "answer = 42\n").expect("toml");
+        std::fs::write(nested.join("taxonomy.toml"), "answer = 42\n").expect("toml");
         std::fs::write(nested.join("NOTE.TXT"), "companion\n").expect("note");
         std::fs::write(nested.join("UPPER.TOML"), "flag = true\n").expect("upper");
-        vet(root).expect("valid");
+        vet(root, "plumb").expect("valid");
+        let (objects, kind) = gather(root, "plumb").expect("gathered");
+        assert_eq!((kind, objects.len()), (Kind::Configuration, 3));
+        assert!(
+            gather(&nested, "plumb")
+                .expect_err("missing file")
+                .contains("rules/taxonomy.toml")
+        );
+    }
+
+    fn gather(root: &Path, product: &str) -> Result<(Vec<super::super::Good>, Kind), String> {
+        let mut release = spec(root, "https://depot.plumb.example");
+        release.product = product.into();
         let options = Consign {
             version: "v1.2.3".into(),
             kind: "configuration".into(),
@@ -190,14 +215,26 @@ mod tests {
             unwatched: false,
             dry: true,
         };
-        let (objects, kind) = gathered(
-            &options,
-            root,
-            &spec(root, "https://depot.plumb.example"),
-            "v1.2.3",
-        )
-        .expect("gathered");
-        assert_eq!((kind, objects.len()), (Kind::Configuration, 3));
+        gathered(&options, root, &release, "v1.2.3")
+    }
+
+    #[test]
+    fn taxonomy() {
+        let fixture = tempfile::tempdir().expect("fixture");
+        let root = fixture.path();
+        std::fs::write(root.join("taxonomy.toml"), "answer = 42\n").expect("toml");
+        assert!(
+            gather(root, "plumb")
+                .expect_err("missing file")
+                .contains("rules/taxonomy.toml")
+        );
+        gather(root, "other").expect("generic configuration");
+        std::fs::create_dir_all(root.join("rules/taxonomy.toml")).expect("directory");
+        assert!(
+            gather(root, "plumb")
+                .expect_err("missing file")
+                .contains("rules/taxonomy.toml")
+        );
     }
 
     #[test]
@@ -206,14 +243,18 @@ mod tests {
         let root = fixture.path();
         let file = root.join("rules.toml");
         std::fs::write(&file, "# comment only\n").expect("comment");
-        assert!(vet(root).expect_err("comment").contains("no TOML"));
+        assert!(vet(root, "plumb").expect_err("comment").contains("no TOML"));
         std::fs::write(&file, "not = [valid").expect("invalid");
-        assert!(vet(root).expect_err("invalid").contains("valid TOML"));
+        assert!(
+            vet(root, "plumb")
+                .expect_err("invalid")
+                .contains("valid TOML")
+        );
         std::fs::write(&file, "   \n\t ").expect("blank");
-        assert!(vet(root).expect_err("blank").contains("empty"));
+        assert!(vet(root, "plumb").expect_err("blank").contains("empty"));
         std::fs::remove_file(&file).expect("clean");
         std::fs::write(root.join("BAD.TOML"), "# empty\n").expect("upper");
-        assert!(vet(root).expect_err("upper").contains("no TOML"));
+        assert!(vet(root, "plumb").expect_err("upper").contains("no TOML"));
     }
 
     #[test]
@@ -224,7 +265,7 @@ mod tests {
         std::fs::write(fixture.path().join("rules.toml"), "answer = 1\n").expect("toml");
         symlink("rules.toml", fixture.path().join("alias.toml")).expect("link");
         assert!(
-            vet(fixture.path())
+            vet(fixture.path(), "plumb")
                 .expect_err("link")
                 .contains("special object")
         );

@@ -124,7 +124,7 @@ fn gathered(
             crate::command::changelog::prove(root, dir, marker)?;
         }
         Kind::Scene => {}
-        Kind::Configuration => configuration::vet(dir)?,
+        Kind::Configuration => configuration::vet(dir, &spec.product)?,
         _ => return Err(format!("{} cannot be consigned", kind.label())),
     }
     Ok((goods::directory(dir)?, kind))
