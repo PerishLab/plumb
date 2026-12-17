@@ -21,13 +21,26 @@ pub enum Widths {
 }
 
 pub fn observed() -> Widths {
-    if let Some(path) = plumb::config::value("PLUMB_FAMILY_WIDTHS") {
+    resolve(plumb::config::value, plumb::config::data, collect)
+}
+
+fn resolve(
+    value: impl Fn(&str) -> Option<String>,
+    data: impl FnOnce(&str) -> Option<PathBuf>,
+    census: impl FnOnce() -> census::Census,
+) -> Widths {
+    if let Some(path) = value("PLUMB_FAMILY_WIDTHS") {
         return loaded(Path::new(&path));
     }
-    if let Some(held) = cached() {
+    let cache = place(value("PLUMB_HOME"), data);
+    if let Some(held) = cache.as_ref().and_then(Cache::cached) {
         return held;
     }
-    census::remembered(collect())
+    let held = census();
+    if let (Some(cache), census::Census::Entire(widths)) = (cache, &held) {
+        let _ = cache.store(widths);
+    }
+    census::kept(held)
 }
 
 fn loaded(path: &Path) -> Widths {
@@ -37,29 +50,40 @@ fn loaded(path: &Path) -> Widths {
     }
 }
 
-fn cached() -> Option<Widths> {
-    let path = place()?;
-    let metadata = std::fs::metadata(&path).ok()?;
-    let age = SystemTime::now()
-        .duration_since(metadata.modified().ok()?)
-        .ok()?;
-    (age <= DAY).then(|| loaded(&path))
+struct Cache(PathBuf);
+
+fn place(home: Option<String>, data: impl FnOnce(&str) -> Option<PathBuf>) -> Option<Cache> {
+    home.map(PathBuf::from)
+        .or_else(|| data("plumb"))
+        .map(|root| Cache(root.join("state").join("family-widths.json")))
 }
 
-fn place() -> Option<PathBuf> {
-    plumb::config::value("PLUMB_HOME")
-        .map(|home| PathBuf::from(home).join("state").join("family-widths.json"))
-}
-
-fn store(held: &BTreeMap<String, usize>) {
-    let Some(path) = place() else {
-        return;
-    };
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
+impl Cache {
+    fn cached(&self) -> Option<Widths> {
+        let metadata = std::fs::metadata(&self.0).ok()?;
+        let age = SystemTime::now()
+            .duration_since(metadata.modified().ok()?)
+            .ok()?;
+        (age <= DAY).then(|| loaded(&self.0))
     }
-    if let Ok(body) = serde_json::to_vec(held) {
-        let _ = std::fs::write(path, body);
+
+    fn store(&self, held: &BTreeMap<String, usize>) -> std::io::Result<()> {
+        self.publish(|draft| Ok(serde_json::to_writer(draft, held)?))
+    }
+
+    fn publish(
+        &self,
+        write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
+    ) -> std::io::Result<()> {
+        let parent = self
+            .0
+            .parent()
+            .ok_or_else(|| std::io::Error::other("missing parent"))?;
+        std::fs::create_dir_all(parent)?;
+        let mut draft = tempfile::NamedTempFile::new_in(parent)?;
+        write(draft.as_file_mut())?;
+        draft.persist(&self.0)?;
+        Ok(())
     }
 }
 

@@ -1,4 +1,4 @@
-use super::{Widths, merge, store};
+use super::{Widths, merge};
 use std::collections::BTreeMap;
 
 pub(super) enum Census {
@@ -26,13 +26,6 @@ pub(super) fn census(
     } else {
         Census::Partial(found)
     }
-}
-
-pub(super) fn remembered(held: Census) -> Widths {
-    if let Census::Entire(ref widths) = held {
-        store(widths);
-    }
-    kept(held)
 }
 
 pub(super) fn kept(held: Census) -> Widths {
