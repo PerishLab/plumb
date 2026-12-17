@@ -79,7 +79,7 @@ fn scene() {
 
 #[test]
 fn bounds() {
-    use plumb::depot::v3::{Manifest, Pointer, Publication};
+    use plumb::depot::v3::Manifest;
     let mut fixture = Fixture::new();
     let url = fixture.pins["scene"]["manifest"]["url"].as_str().unwrap();
     let original = Manifest::parse(&fixture.bodies[url]).unwrap();
@@ -88,24 +88,8 @@ fn bounds() {
     let mut other = object.clone();
     other.path = "keel/other.toml".into();
     let manifest = Manifest::new(original.identity(), vec![object, other]).unwrap();
-    let pointer = Pointer::new(
-        &manifest,
-        Publication {
-            source: "https://depot.seatrial.perish.uk",
-            prior: None,
-            created: "2026-10-01T00:00:00Z".into(),
-        },
-    )
-    .unwrap();
-    fixture
-        .bodies
-        .insert(pointer.manifest.url.clone(), manifest.encode().unwrap());
-    let value = serde_json::to_value(pointer).unwrap();
-    fixture.set(
-        "https://depot.seatrial.perish.uk/channels/beta/scenes/latest.json",
-        &value,
-    );
-    fixture.pass["scene"] = value;
+    fixture.bind(&manifest);
+    fixture.pass["scene"] = fixture.pins["scene"].clone();
     fixture.publish();
     let report = Inspector::new(&fixture).inspect("PerishLab/keel", "v1.0.0-rc.1");
     assert_eq!(report.state, State::Refused);

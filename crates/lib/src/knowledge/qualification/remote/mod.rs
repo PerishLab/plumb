@@ -29,6 +29,10 @@ impl Default for Remote {
 }
 
 impl Read for Remote {
+    fn parallel(&self) -> Option<&(dyn Read + Sync)> {
+        Some(self)
+    }
+
     fn bytes(&self, url: &str, limit: usize) -> Result<Vec<u8>> {
         if limit > ARCHIVE {
             return Err(Fault::refused("public read budget exceeds protocol bounds"));

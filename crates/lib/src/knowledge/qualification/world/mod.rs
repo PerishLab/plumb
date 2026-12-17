@@ -1,4 +1,5 @@
 pub(crate) mod plan;
+mod scene;
 pub(crate) mod services;
 
 use super::{
@@ -233,16 +234,6 @@ impl<'a, R: Read> World<'a, R> {
         let base = url
             .strip_suffix("manifest.json")
             .ok_or_else(|| super::Fault::refused("scene manifest location differs"))?;
-        for object in &manifest.objects {
-            Wire::require(object.size <= LIMIT as u64, "scene object exceeds bounds")?;
-            let raw = self.reader.bytes(
-                &format!("{base}objects/{}", object.path),
-                object.size as usize,
-            )?;
-            manifest
-                .verify(&object.path, &raw, object.executable)
-                .map_err(super::Fault::refused)?;
-        }
-        Ok(())
+        scene::verify(self.reader, &manifest, base)
     }
 }
