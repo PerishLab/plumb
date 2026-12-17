@@ -146,3 +146,114 @@ fn unknown() {
         Widths::Known(_) => panic!("expected unknown widths"),
     }
 }
+
+fn widths(value: usize) -> BTreeMap<String, usize> {
+    BTreeMap::from([("cargo".into(), value)])
+}
+
+fn known(held: Widths, value: usize) {
+    match held {
+        Widths::Known(found) => assert_eq!(found, widths(value)),
+        Widths::Blind(error) => panic!("{error}"),
+    }
+}
+
+fn survey(root: &Path, collect: impl FnOnce() -> census::Census) -> Widths {
+    resolve(|_| None, |tool| Some(root.join(tool)), collect)
+}
+
+#[test]
+fn reuse() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("plumb/state/family-widths.json");
+    known(survey(root.path(), || census::Census::Entire(widths(1))), 1);
+    assert_eq!(read(&path).unwrap(), widths(1));
+    known(survey(root.path(), || panic!("unexpected census")), 1);
+    std::fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(SystemTime::now() - DAY - Duration::from_secs(10))
+        .unwrap();
+    known(
+        survey(root.path(), || census::Census::Partial(widths(2))),
+        2,
+    );
+    assert!(matches!(
+        survey(root.path(), || census::Census::Blind("unknown".into())),
+        Widths::Blind(_)
+    ));
+    assert_eq!(read(&path).unwrap(), widths(1));
+    known(survey(root.path(), || census::Census::Entire(widths(3))), 3);
+    assert_eq!(read(&path).unwrap(), widths(3));
+}
+
+#[test]
+fn precedence() {
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("custom");
+    let explicit = root.path().join("widths.json");
+    let value = |key: &str| (key == "PLUMB_HOME").then(|| home.display().to_string());
+    known(
+        resolve(value, |_| panic!(), || census::Census::Entire(widths(1))),
+        1,
+    );
+    assert_eq!(
+        read(&home.join("state/family-widths.json")).unwrap(),
+        widths(1)
+    );
+    let observe = || {
+        resolve(
+            |key| match key {
+                "PLUMB_FAMILY_WIDTHS" => Some(explicit.display().to_string()),
+                _ => value(key),
+            },
+            |_| panic!(),
+            || panic!(),
+        )
+    };
+    assert!(matches!(observe(), Widths::Blind(_)));
+    Cache(explicit.clone()).store(&widths(2)).unwrap();
+    known(observe(), 2);
+    known(resolve(value, |_| panic!(), || panic!()), 1);
+}
+
+#[test]
+fn interrupted() {
+    use std::io::Write;
+    let root = tempfile::tempdir().unwrap();
+    let cache = Cache(root.path().join("family-widths.json"));
+    cache.store(&widths(1)).unwrap();
+    let result = cache.publish(|draft| {
+        draft.write_all(b"{")?;
+        Err(std::io::Error::other("interrupted"))
+    });
+    assert!(result.is_err());
+    known(cache.cached().unwrap(), 1);
+    assert_eq!(root.path().read_dir().unwrap().count(), 1);
+}
+
+#[test]
+fn concurrent() {
+    use std::io::Write;
+    let root = tempfile::tempdir().unwrap();
+    let cache = Cache(root.path().join("family-widths.json"));
+    cache.store(&widths(1)).unwrap();
+    std::thread::scope(|scope| {
+        cache
+            .publish(|draft| {
+                draft.write_all(b"{")?;
+                scope
+                    .spawn(|| {
+                        known(cache.cached().unwrap(), 1);
+                        cache.store(&widths(2)).unwrap();
+                    })
+                    .join()
+                    .unwrap();
+                known(cache.cached().unwrap(), 2);
+                draft.write_all(br#""cargo":3}"#)
+            })
+            .unwrap();
+    });
+    known(cache.cached().unwrap(), 3);
+}
