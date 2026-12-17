@@ -184,6 +184,7 @@ mod tests {
         assert_eq!(decision.rate, 15_000_000);
     }
 
+    #[cfg(unix)]
     fn script(text: &str) -> (Command, tempfile::NamedTempFile) {
         let target = tempfile::NamedTempFile::new().unwrap();
         let mut command = Command::new("sh");
@@ -192,6 +193,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn killed() {
         let (command, target) = script("head -c 3000000 /dev/zero > \"$TARGET\"; sleep 30");
         let started = Instant::now();
@@ -207,6 +209,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn complete() {
         let (command, target) = script("head -c 100 /dev/zero > \"$TARGET\"; printf 200");
         let output = follow(
@@ -221,6 +224,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn expired() {
         let (command, target) = script("sleep 30");
         let error = follow(command, target.path(), Watch::new(100, WINDOW), &|| {

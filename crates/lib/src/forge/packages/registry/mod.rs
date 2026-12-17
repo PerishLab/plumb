@@ -181,6 +181,7 @@ mod tests {
 
     fn serve(listener: TcpListener) {
         let mut socket = socket(listener);
+        socket.set_nonblocking(false).unwrap();
         socket
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();

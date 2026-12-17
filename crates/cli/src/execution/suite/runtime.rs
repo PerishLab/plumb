@@ -212,6 +212,7 @@ fn custom() {
 }
 
 #[test]
+#[cfg(target_os = "linux")]
 fn failure() {
     let fixture = Fixture::new();
     fixture.single();

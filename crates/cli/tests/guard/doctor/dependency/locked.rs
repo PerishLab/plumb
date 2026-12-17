@@ -1,6 +1,9 @@
 use serde_json::Value;
-use std::process::{Command, Output};
+#[cfg(unix)]
+use std::process::Command;
+use std::process::Output;
 
+#[cfg(unix)]
 fn fixture() -> tempfile::TempDir {
     let root = super::super::fixture();
     let declaration = std::fs::read_to_string(root.path().join("plumb.toml")).unwrap();
