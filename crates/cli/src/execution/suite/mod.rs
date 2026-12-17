@@ -1,3 +1,4 @@
+mod failure;
 mod history;
 mod manifest;
 mod model;
@@ -13,6 +14,7 @@ mod runtime;
 mod tests;
 
 use super::capture::{Binding, Image, Session};
+use failure::Failure;
 use history::History;
 use model::{Group, Plan, Program, Schedule};
 use output::{Output, describe, report};
@@ -227,11 +229,12 @@ impl<F: Fn() -> Result<Command, String> + Sync> Runner<'_, F> {
         let rendering = std::cell::RefCell::new(Vec::new());
         let results = queue.run(
             &|index, threads| {
-                let status = outputs[index].execute(contexts[index].command(threads)?)?;
+                let command = contexts[index].command(threads).map_err(Failure::Worker)?;
+                let status = outputs[index].execute(command).map_err(Failure::Worker)?;
                 if status.success() {
                     Ok(())
                 } else {
-                    Err(format!("test program failed with {status}"))
+                    Err(Failure::Exit(status))
                 }
             },
             &|result| {
@@ -250,19 +253,10 @@ impl<F: Fn() -> Result<Command, String> + Sync> Runner<'_, F> {
             }
         }
         super::signal::check()?;
+        failure::check(programs, &results)?;
         if !rendering.borrow().is_empty() {
             return Err(rendering.borrow().join("; "));
         }
-        let failed = results
-            .iter()
-            .flatten()
-            .any(|result| result.result.is_err());
-        let skipped = results.iter().any(Option::is_none);
-        match (failed, skipped) {
-            (true, true) => Err("test programs failed; remaining programs were not started".into()),
-            (true, false) => Err("test programs failed".into()),
-            (false, true) => Err("remaining test programs were not started".into()),
-            (false, false) => Ok(results),
-        }
+        Ok(results)
     }
 }

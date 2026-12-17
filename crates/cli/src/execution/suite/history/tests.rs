@@ -84,7 +84,9 @@ fn lifecycle() {
     );
     let bytes = std::fs::read(&history.path).unwrap();
     let mut failed = completed();
-    failed[0].as_mut().unwrap().result = Err("deliberate failure".into());
+    failed[0].as_mut().unwrap().result = Err(super::super::failure::Failure::Worker(
+        "deliberate failure".into(),
+    ));
     assert!(history.record(&failed).is_err());
     assert_eq!(std::fs::read(&history.path).unwrap(), bytes);
 }

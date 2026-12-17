@@ -114,7 +114,7 @@ pub(super) fn report(result: &Completed, program: &Program, output: &Output) -> 
     }
     crate::diagnostic::event("test.completed", || {
         serde_json::json!({"program":describe(program),
-        "threads":result.threads,"queued_ms":result.queued.as_millis(),"elapsed_ms":result.elapsed.as_millis(),"result":result.result})
+        "threads":result.threads,"queued_ms":result.queued.as_millis(),"elapsed_ms":result.elapsed.as_millis(),"result":result.result.as_ref().map_err(ToString::to_string)})
     });
     Ok(())
 }

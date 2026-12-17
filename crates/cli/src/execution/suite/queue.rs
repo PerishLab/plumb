@@ -1,3 +1,4 @@
+use super::failure::Failure;
 use super::model::Schedule;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -8,7 +9,7 @@ pub(super) struct Completed {
     pub queued: Duration,
     pub elapsed: Duration,
     pub threads: usize,
-    pub result: Result<(), String>,
+    pub result: Result<(), Failure>,
 }
 
 pub(super) struct Queue {
@@ -24,7 +25,7 @@ impl Queue {
 
     pub fn run(
         &self,
-        execute: &(impl Fn(usize, usize) -> Result<(), String> + Sync),
+        execute: &(impl Fn(usize, usize) -> Result<(), Failure> + Sync),
         observe: &impl Fn(&Completed),
     ) -> Result<Vec<Option<Completed>>, String> {
         self.schedule.validate()?;
@@ -72,7 +73,7 @@ impl Queue {
 
 fn start<'scope, 'env>(
     scope: &'scope std::thread::Scope<'scope, 'env>,
-    execute: &'scope (impl Fn(usize, usize) -> Result<(), String> + Sync),
+    execute: &'scope (impl Fn(usize, usize) -> Result<(), Failure> + Sync),
     task: (usize, usize, Instant),
     sender: mpsc::Sender<Completed>,
 ) {
@@ -86,11 +87,15 @@ fn invoke(
     index: usize,
     threads: usize,
     origin: Instant,
-    execute: &(impl Fn(usize, usize) -> Result<(), String> + Sync),
+    execute: &(impl Fn(usize, usize) -> Result<(), Failure> + Sync),
 ) -> Completed {
     let start = Instant::now();
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| execute(index, threads)))
-        .unwrap_or_else(|_| Err("test worker panicked; execution cleanup must be verified".into()));
+        .unwrap_or_else(|_| {
+            Err(Failure::Worker(
+                "test worker panicked; execution cleanup must be verified".into(),
+            ))
+        });
     Completed {
         index,
         threads,
@@ -180,7 +185,7 @@ mod tests {
                     assert!(index < 2, "new work started after the observed failure");
                     barrier.wait();
                     if index == 0 {
-                        return Err("deliberate failure".into());
+                        return Err(Failure::Worker("deliberate failure".into()));
                     }
                     let limit = Instant::now() + Duration::from_secs(5);
                     while !observed.load(Ordering::SeqCst) {

@@ -105,11 +105,12 @@ fn bot() {
         "fixture-writer[bot]"
     );
     provider.writer(17).unwrap();
-    assert_eq!(provider.stopped(&state, "probe".into()), "probe");
+    let error = "organization Guard failed: test programs failed: lifetime:probe (exit 17)";
+    assert_eq!(provider.stopped(&state, error.into()), error);
     assert_eq!(written(), 1);
     let comments = std::fs::read_to_string(fixture.root.path().join("comments.json")).unwrap();
     assert!(
-        comments.contains("Auto follow stopped: probe"),
+        comments.contains(&format!("Auto follow stopped: {error}")),
         "{comments}"
     );
     for (viewer, refusal) in [
