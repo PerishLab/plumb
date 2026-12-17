@@ -1,4 +1,5 @@
 mod failure;
+mod manifest;
 
 use super::model::Plan;
 use serde_json::{Value, json};

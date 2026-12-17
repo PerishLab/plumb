@@ -1,5 +1,5 @@
 use super::model::{Package, Target};
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 use toml::Value;
 
 pub(super) struct Manifest {
@@ -28,24 +28,27 @@ impl Manifest {
             .manifest
             .parent()
             .ok_or("package has no directory")?;
-        let source = target
-            .source
-            .strip_prefix(directory)
-            .map_err(|_| "target source is outside its package directory")?;
         let entries = self.entries(role)?;
         for entry in &entries {
-            validate(entry)?;
+            validate(entry, role, directory)?;
         }
         let declared = entries.iter().any(|entry| {
             role == "lib" || entry.get("name").and_then(Value::as_str) == Some(&target.name)
         });
         let matched = entries
             .into_iter()
-            .filter(|entry| matches(entry, target, source, role))
+            .filter(|entry| matches(entry, target, role, directory))
             .collect::<Vec<_>>();
         match matched.as_slice() {
             [entry] => setting(entry, "harness"),
-            [] if !declared && implicit(package, target, source, role) => Ok(false),
+            [] if !declared
+                && target
+                    .source
+                    .strip_prefix(directory)
+                    .is_ok_and(|source| implicit(package, target, source, role)) =>
+            {
+                Ok(false)
+            }
             [] => Err(format!("cannot establish harness for {}", target.name)),
             _ => Err(format!("ambiguous target declarations for {}", target.name)),
         }
@@ -68,7 +71,7 @@ impl Manifest {
     }
 }
 
-fn validate(entry: &Value) -> Result<(), String> {
+fn validate(entry: &Value, role: &str, directory: &Path) -> Result<(), String> {
     if !entry.is_table() {
         return Err("target declaration is not a table".into());
     }
@@ -78,24 +81,62 @@ fn validate(entry: &Value) -> Result<(), String> {
         }
     }
     if let Some(path) = entry.get("path").and_then(Value::as_str) {
-        let ordinary = Path::new(path)
-            .components()
-            .all(|part| matches!(part, std::path::Component::Normal(_)));
-        if !ordinary {
-            return Err("nonlocal target paths need original Cargo execution".into());
-        }
+        resolve(path, role, directory)?;
     }
     setting(entry, "harness").map(|_| ())
 }
 
-fn matches(entry: &Value, target: &Target, source: &Path, role: &str) -> bool {
+fn resolve(path: &str, role: &str, directory: &Path) -> Result<PathBuf, String> {
+    let declared = Path::new(path);
+    if role == "lib" {
+        let ordinary = declared
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)));
+        if !ordinary {
+            return Err("nonlocal target paths need original Cargo execution".into());
+        }
+        return directory
+            .join(declared)
+            .canonicalize()
+            .map_err(|error| format!("cannot resolve target path {path}: {error}"));
+    }
+    if path.is_empty() || declared.is_absolute() {
+        return Err("nonlocal target paths need original Cargo execution".into());
+    }
+    let mut resolved = directory.to_path_buf();
+    for part in declared.components() {
+        match part {
+            Component::Normal(name) => resolved.push(name),
+            Component::CurDir => (),
+            Component::ParentDir => {
+                if !resolved.pop() {
+                    return Err("nonlocal target paths need original Cargo execution".into());
+                }
+            }
+            _ => return Err("nonlocal target paths need original Cargo execution".into()),
+        }
+    }
+    resolved
+        .canonicalize()
+        .map_err(|error| format!("cannot resolve target path {path}: {error}"))
+}
+
+fn matches(entry: &Value, target: &Target, role: &str, directory: &Path) -> bool {
     let name = entry.get("name").and_then(Value::as_str);
     let path = entry.get("path").and_then(Value::as_str);
     if name.is_some_and(|name| name != target.name) {
         return false;
     }
-    if path.is_some_and(|path| Path::new(path) != source) {
-        return false;
+    if let Some(path) = path {
+        let Ok(resolved) = resolve(path, role, directory) else {
+            return false;
+        };
+        let Ok(source) = target.source.canonicalize() else {
+            return false;
+        };
+        if resolved != source {
+            return false;
+        }
     }
     role == "lib" || name.is_some() || path.is_some()
 }
