@@ -1,10 +1,12 @@
 use super::{binary::Binary, material::Codec};
 use plumb::declaration::qualification::{Fault, Read, Result};
+use plumb::depot::v3::{Manifest, Pointer, Publication};
 use serde_json::{Value, json};
 use std::{cell::RefCell, collections::BTreeMap};
 
 pub const ROOT: &str = "https://releases.keel.perish.uk/v1/releases/rc/v1.0.0-rc.1/windtun";
 pub const GH: &str = "https://api.github.com/repos/PerishLab/wharf";
+pub const SCENE: &str = "https://depot.seatrial.perish.uk/channels/beta/scenes/latest.json";
 
 pub struct Change {
     pub path: String,
@@ -150,7 +152,7 @@ impl Fixture {
     }
 
     fn scene(&mut self) {
-        use plumb::depot::v3::{Entry, Identity, Kind, Manifest, Marker, Pointer, Publication};
+        use plumb::depot::v3::{Entry, Identity, Kind, Marker};
         let raw = b"name = 'health'\n";
         let object = Entry {
             path: "keel/health.toml".into(),
@@ -173,8 +175,19 @@ impl Fixture {
             vec![object],
         )
         .unwrap();
+        let url = self.bind(&manifest);
+        self.bodies.insert(
+            format!(
+                "{}objects/keel/health.toml",
+                url.strip_suffix("manifest.json").unwrap()
+            ),
+            raw.to_vec(),
+        );
+    }
+
+    pub fn bind(&mut self, manifest: &Manifest) -> String {
         let pointer = Pointer::new(
-            &manifest,
+            manifest,
             Publication {
                 source: "https://depot.seatrial.perish.uk",
                 prior: None,
@@ -183,19 +196,11 @@ impl Fixture {
         )
         .unwrap();
         let url = pointer.manifest.url.clone();
-        self.bodies.insert(
-            format!(
-                "{}objects/keel/health.toml",
-                url.strip_suffix("manifest.json").unwrap()
-            ),
-            raw.to_vec(),
-        );
-        self.bodies.insert(url, manifest.encode().unwrap());
-        self.pins["scene"] = serde_json::to_value(&pointer).unwrap();
-        self.set(
-            "https://depot.seatrial.perish.uk/channels/beta/scenes/latest.json",
-            &serde_json::to_value(pointer).unwrap(),
-        );
+        self.bodies.insert(url.clone(), manifest.encode().unwrap());
+        let value = serde_json::to_value(pointer).unwrap();
+        self.set(SCENE, &value);
+        self.pins["scene"] = value;
+        url
     }
 }
 

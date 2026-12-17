@@ -5,6 +5,7 @@ mod material;
 mod plan;
 mod receipt;
 mod refused;
+mod scene;
 mod service;
 mod world;
 
