@@ -44,7 +44,7 @@ enforcement = "strict"
 rule = "document.bailiwick-indexed"
 enforcement = "strict"
 active = [
-    ".github", "bagua", "codehull", "concord", "crest", "design", "dynet",
+    ".github", "bagua", "bianxiu", "codehull", "concord", "crest", "design", "dynet",
     "ectropy", "emlearn", "enigma", "ensign", "fleet", "folio", "foundry", "hanlin",
     "hardrig", "hardwear", "images", "ironbed", "keel", "locus", "magic",
     "manifests", "noema", "osistack", "plectron", "plumb", "portfolio", "posta",
